@@ -1,0 +1,106 @@
+================================================================
+   MILITARY TRANSIT CAMP MANAGEMENT SYSTEM
+   Installation Guide (READ ME FIRST)
+================================================================
+
+This guide has only 3 steps. Follow them in order.
+
+
+STEP 1 — INSTALL PYTHON  (skip if already installed)
+─────────────────────────────────────────────────────
+   a) Open your web browser and go to:
+        https://www.python.org/downloads/
+
+   b) Click the big yellow "Download Python 3.x" button.
+
+   c) Run the downloaded installer.
+
+   d) *** IMPORTANT ***
+      On the FIRST screen of the installer, tick the
+      checkbox at the bottom that says:
+
+          ☑  Add Python to PATH
+
+      Then click "Install Now".
+
+   e) Wait for installation to finish, then restart
+      your computer.
+
+   HOW TO CHECK: press Win+R, type "cmd", press Enter.
+   Type:  python --version
+   You should see something like "Python 3.12.4".
+   If you see an error, repeat step (c) and make sure
+   you ticked "Add Python to PATH".
+
+
+STEP 2 — SET UP THE APPLICATION  (one time only)
+─────────────────────────────────────────────────────
+   a) Open the folder where you extracted this ZIP.
+
+   b) Double-click:   setup.bat
+
+   c) A black window will appear. Wait for it to say
+      "SETUP COMPLETE!". This takes 2-5 minutes and
+      needs an internet connection.
+
+   d) Press any key to close the window.
+
+   NOTE: You only need to do this once. After setup
+   you do NOT need internet to use the application.
+
+
+STEP 3 — RUN THE APPLICATION
+─────────────────────────────────────────────────────
+   a) Double-click:   run.bat
+
+   b) The application will open. Log in with:
+
+          Username:  admin
+          Password:  admin@123
+
+   c) *** CHANGE THE DEFAULT PASSWORD ***
+      Go to  Admin Panel → Users → Reset Password
+      to set a new password for the admin account.
+
+   That's it! From now on, just double-click run.bat
+   to start the application.
+
+
+================================================================
+   TROUBLESHOOTING
+================================================================
+
+Problem: "Python is not installed" error
+  → Go back to Step 1 and make sure you ticked
+    "Add Python to PATH" during installation.
+
+Problem: setup.bat fails to install packages
+  → Make sure you have an active internet connection.
+  → Try running setup.bat again.
+
+Problem: The app opens and closes immediately
+  → You probably skipped Step 2. Run setup.bat first.
+
+Problem: Camera does not work
+  → Make sure your webcam is connected.
+  → Close any other apps using the camera (Zoom, Teams).
+  → You can always type the System ID manually instead.
+
+Problem: Print does not work
+  → Make sure you have a printer set up in Windows.
+  → The app sends QR labels to your default Windows
+    printer. Check Settings → Printers & Scanners.
+
+For more detailed help, open:  TROUBLESHOOTING.md
+
+
+================================================================
+   DEFAULT LOGIN CREDENTIALS
+================================================================
+
+   Username:  admin
+   Password:  admin@123
+
+   CHANGE THIS PASSWORD IMMEDIATELY after first login.
+
+================================================================
