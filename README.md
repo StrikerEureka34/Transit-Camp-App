@@ -30,15 +30,15 @@ This system replaces manual register-based tracking at military transit camps. W
 
 ## Quick Start
 
-> **New to this?** Read `INSTALL.txt` — it has the simplest step-by-step instructions.
+> **New to this?** Read `INSTALL.txt`- it has the simplest step-by-step instructions.
 
 ### Prerequisites
 
 - **Windows 10/11** (primary target)
-- **Python 3.10+** — [Download here](https://www.python.org/downloads/)
+- **Python 3.10+**- [Download here](https://www.python.org/downloads/)
   - ⚠ During installation, check **"Add Python to PATH"**
-- **Internet access** (for initial setup only — the app works fully offline afterward)
-- **Webcam** (optional, for QR scanning — you can always type IDs manually)
+- **Internet access** (for initial setup only- the app works fully offline afterward)
+- **Webcam** (optional, for QR scanning- you can always type IDs manually)
 - **Printer** (optional, for QR label printing)
 
 ### Installation  (one time only)
@@ -78,7 +78,7 @@ This system replaces manual register-based tracking at military transit camps. W
 
 ```
 Recruitment_App_Project/
-├── INSTALL.txt                # ★ READ THIS FIRST — 3-step install guide
+├── INSTALL.txt                # ★ READ THIS FIRST- 3-step install guide
 ├── setup.bat                  # One-click setup (installs dependencies)
 ├── run.bat                    # Launch the application
 ├── build.bat                  # Build standalone .exe (advanced)
@@ -141,7 +141,7 @@ Recruitment_App_Project/
 
 ## Database Schema
 
-### `soldiers` — Master record per soldier
+### `soldiers`- Master record per soldier
 | Column | Type | Notes |
 |---|---|---|
 | id | INTEGER PK | Auto-increment |
@@ -157,7 +157,7 @@ Recruitment_App_Project/
 | updated_at | TEXT | ISO timestamp |
 | created_by | INTEGER FK | → users.id |
 
-### `visits` — One row per transit camp visit
+### `visits`- One row per transit camp visit
 | Column | Type |
 |---|---|
 | id | INTEGER PK |
@@ -173,7 +173,7 @@ Recruitment_App_Project/
 | created_at | TEXT |
 | created_by | INTEGER FK |
 
-### `users` — System users
+### `users`- System users
 | Column | Type |
 |---|---|
 | id | INTEGER PK |
@@ -184,7 +184,7 @@ Recruitment_App_Project/
 | created_at | TEXT |
 | last_login | TEXT |
 
-### `audit_log` — All significant actions
+### `audit_log`- All significant actions
 | Column | Type |
 |---|---|
 | id | INTEGER PK |
@@ -228,9 +228,9 @@ Recruitment_App_Project/
 3. Hold the QR code in front of the webcam
 4. System auto-detects and shows soldier info
 5. Choose an action:
-   - **🔍 View Details** — open the full soldier record
-   - **🖨 Print QR Label** — send the label to your Windows printer
-   - **🔄 Scan Again** — reset and scan the next QR
+   - **🔍 View Details**- open the full soldier record
+   - **🖨 Print QR Label**- send the label to your Windows printer
+   - **🔄 Scan Again**- reset and scan the next QR
 6. Press **← Back** to return to the previous page (or reset if results are showing)
 
 ### Manual Lookup
