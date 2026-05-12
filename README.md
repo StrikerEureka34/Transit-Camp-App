@@ -228,9 +228,9 @@ Recruitment_App_Project/
 3. Hold the QR code in front of the webcam
 4. System auto-detects and shows soldier info
 5. Choose an action:
-   - **🔍 View Details**- open the full soldier record
-   - **🖨 Print QR Label**- send the label to your Windows printer
-   - **🔄 Scan Again**- reset and scan the next QR
+   - ** View Details**- open the full soldier record
+   - ** Print QR Label**- send the label to your Windows printer
+   - ** Scan Again**- reset and scan the next QR
 6. Press **← Back** to return to the previous page (or reset if results are showing)
 
 ### Manual Lookup
@@ -238,7 +238,7 @@ Recruitment_App_Project/
 - Or go to **Search** → search by Army No, Name, etc.
 
 ### Exporting Data
-- **Search page** → click **📦 Export ZIP** to bundle current results
+- **Search page** → click ** Export ZIP** to bundle current results
 - **Backup page** → click **Export All (ZIP)** or **Export Excel** for full data export
 - **Admin Panel** → export CSV or Excel for soldiers / visits
 
