@@ -36,7 +36,7 @@ This system replaces manual register-based tracking at military transit camps. W
 
 - **Windows 10/11** (primary target)
 - **Python 3.10+**- [Download here](https://www.python.org/downloads/)
-  - ⚠ During installation, check **"Add Python to PATH"**
+  -  During installation, check **"Add Python to PATH"**
 - **Internet access** (for initial setup only- the app works fully offline afterward)
 - **Webcam** (optional, for QR scanning- you can always type IDs manually)
 - **Printer** (optional, for QR label printing)
