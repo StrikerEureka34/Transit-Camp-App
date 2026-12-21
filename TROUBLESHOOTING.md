@@ -1,224 +1,55 @@
-# Troubleshooting Guide
+# Troubleshooting
 
-## Common Issues & Solutions
+For the person who looks after the app. Everyday questions are in the [user guide](docs/User%20guide.pdf), pages 16 to 18.
 
----
+Before you change anything in the `data` folder, close the app and copy the whole folder somewhere safe.
 
-### 1. "Python is not installed or not in PATH"
+## The app does not start
 
-**Problem:** `setup.bat` reports Python is missing.
+Look at the end of `data\error_log.txt`. Every problem is written there with the date and the version.
 
-**Solution:**
-1. Download Python 3.10+ from https://www.python.org/downloads/
-2. During installation, **CHECK** the box: ✅ "Add Python to PATH"
-3. Restart your computer
-4. Run `setup.bat` again
+| What it says | What to do |
+|---|---|
+| Cannot save here | The folder is read-only. Move the whole Transit Camp folder to the Desktop or Documents. |
+| Cannot open the records | `data\.keyfile` is missing or comes from another copy. It is a hidden file: in Explorer, turn on **View > Show > Hidden items**. Copy it back from the original laptop, or take it out of a backup ZIP. |
+| The records are damaged | Click **Yes** to bring back the latest backup. The damaged file stays in `data` with a name ending in `before_restore`. |
+| Nothing at all | Check whether the antivirus removed a file. Allow the folder, then extract the ZIP again and copy the `data` folder into it. |
 
-**Verify:** Open Command Prompt and type:
-```
-python --version
-```
-Should show `Python 3.10.x` or higher.
+## The only admin forgot the password
 
----
+Nobody can recover it. If a backup was made while an older password was in use, restore it and log in with that password. Otherwise the records cannot be opened through the app. This is why every camp should have two admins.
 
-### 2. "pip install" fails / dependency errors
+To start again with an empty app, move the `data` folder away. Do not delete it. The app makes a new one.
 
-**Problem:** Setup fails while installing packages.
+## Restore by hand
 
-**Solutions:**
-- Ensure you have **active internet connection**
-- Try running manually:
-  ```
-  venv\Scripts\python -m pip install -r requirements.txt
-  ```
-- If behind a proxy:
-  ```
-  pip install -r requirements.txt --proxy http://proxy:port
-  ```
-- If specific package fails, install it individually:
-  ```
-  pip install customtkinter
-  ```
+Use this when the app cannot open its Backup screen.
 
----
+1. Close the app.
+2. Copy the `data` folder somewhere safe.
+3. Open a ZIP from `data\backups` or the USB drive. It holds `transit_camp.db` and `.keyfile`.
+4. Delete `transit_camp.db-wal` and `transit_camp.db-shm` from `data` if they are there.
+5. Copy both files from the ZIP into `data`, and replace the old ones.
+6. Start the app.
 
-### 3. Barcode reader not working
+## Wrong dates or times
 
-**Problem:** Scanning a label does nothing on the In camp screen.
+The app uses the laptop's clock. On an old laptop the small battery inside can be empty, and then the clock goes back when it is switched off. Set the clock in Windows and replace that battery. Correct visits with **Edit visit**.
 
-**Solutions:**
-1. **Scan the striped barcode**, not the square QR code – 1D laser readers cannot read QR codes
-2. **Scan a printed label** – many laser readers cannot read a screen
-3. **Old label with no stripes?** Open the soldier's page and click **Print label**
-4. **Click the scan box** on the In camp screen, then scan again
-5. **Test the reader in Notepad** – it should type the ID. If not, re-plug it or try another USB port
-6. **Type the Army No** by hand and press Enter
+## The scanner does nothing
 
----
+1. Open Notepad and scan a printed label. The scanner should type something like `TC-202612-00001`.
+2. If nothing appears, try another USB port and another cable.
+3. If it works in Notepad but not in the app, click the scan box on **In camp** first.
 
-### 4. Application won't start / crashes immediately
+Laser scanners read the striped barcode on paper. They do not read the square QR code or a screen.
 
-**Problem:** `run.bat` opens and closes immediately.
+## A label or report does not print
 
-**Solutions:**
-1. Open Command Prompt manually:
-   ```
-   cd C:\path\to\Recruitment_App_Project
-   venv\Scripts\python -m app.main
-   ```
-2. Read the error message that appears
-3. Common causes:
-   - Missing `venv` folder → Run `setup.bat` first
-   - Corrupted database → Delete `data\transit_camp.db` (loses data!)
-   - Missing `.keyfile` → Delete `data\.keyfile` AND `data\transit_camp.db`
+Labels and reports go through Windows, to the default printer. Print a test page from **Settings > Printers & scanners**. The label pictures are in `data\qr_codes` and the reports in `data\reports`, so you can also open and print them yourself.
 
----
+## Running from the source code
 
-### 5. Barcode not printing
-
-**Problem:** Print label button doesn't work or no dialog appears.
-
-**Solutions:**
-- The app uses the **Windows native print dialog** — make sure you have at least one printer configured in **Settings → Printers & Scanners**
-- If Windows asks "How do you want to open this file?", choose **Windows Photo Viewer** or **Photos**, then print from there
-- If the only printer listed is **Microsoft Print to PDF**, no real printer is installed yet
-- Print images (`..._print.png`) are stored in `data\qr_codes\` — you can open and print them manually
-- If the app shows a print error, use **Show label** on the soldier's page and open the file from there
-
-**Auto-print on registration:**
-- After registering a soldier, the print dialog opens automatically
-- If you don't want to print, just close the dialog
-
----
-
-### 6. "Login failed" with correct credentials
-
-**Problem:** Can't log in.
-
-**Solutions:**
-- The first login ever is `admin` / `admin@123`; after that, use the password you chose
-- Forgot an operator's password? An admin can reset it in **Admin → Users**
-- Forgot the only admin password? **Copy the `data` folder somewhere safe first**, then:
-  1. Delete `data\transit_camp.db`
-  2. Delete `data\.keyfile`
-  3. Restart the app – a fresh database will be created
-  4. ⚠ This deletes ALL data
-
----
-
-### 7. Backup restore fails
-
-**Problem:** Error when restoring from backup.
-
-**Solutions:**
-- Ensure the backup ZIP contains both `transit_camp.db` and `.keyfile`
-- Close the application before manual file replacement
-- After restore, **restart the application completely**
-
----
-
-### 8. Excel export fails
-
-**Problem:** Error during Excel export.
-
-**Solution:**
-```
-venv\Scripts\python -m pip install openpyxl
-```
-
----
-
-### 9. Screen looks small / fonts too small
-
-**Problem:** UI elements are tiny on high-DPI displays.
-
-**Solution:**
-- Right-click `run.bat` → Properties → Compatibility
-- Check "Override high DPI scaling behavior"
-- Set to "System (Enhanced)"
-
----
-
-### 10. Date or time not accepted
-
-**Problem:** The calendar does not appear, or a time is refused.
-
-**Solutions:**
-- Click the small button next to the date box
-- Type times in 24-hour form: `0800` or `08:00`
-- If the calendar popup is off-screen, try maximizing the app window
-- You can also type dates manually in `DD-MM-YYYY` format
-
----
-
-### 11. ZIP export fails or is empty
-
-**Problem:** Export button doesn't produce a file, or the ZIP is empty.
-
-**Solutions:**
-- Ensure there is at least one soldier registered in the system
-- Check the `data\exports\` folder for the output file
-- Make sure no other program has the export folder locked
-- Try exporting as CSV first (Admin → Export) to verify data access
-
----
-
-### 12. No bed is suggested, or the beds are wrong
-
-**Problem:** The bed box is empty, or the buildings do not match your camp.
-
-**Solutions:**
-- Every bed for that rank is taken. Pick another building, or choose **Other** and type a place such as `Tent 2`
-- An admin can change the buildings in **Admin → Beds**
-- Someone who has left is still in the list? Click **Mark left** and their bed is free again
-
----
-
-### 13. Someone is missing from the In camp list
-
-**Solutions:**
-- Check that **Show** says **Everyone**
-- Look at the next pages: a long list shows 50 people at a time
-- Look them up in **Search**. If it says **Left**, open them and click **New arrival**
-
----
-
-### 14. "Cannot open the records" when starting
-
-**Problem:** The key file `data\.keyfile` is missing or belongs to another copy of the app.
-
-**Solutions:**
-- Copy `.keyfile` back into `data` from the original computer. It is hidden: in Explorer turn on **View → Show → Hidden items**
-- Or open your latest backup ZIP and copy `.keyfile` from inside it
-- When moving the app, always copy the whole `data` folder, including hidden files
-
----
-
-## Getting Help
-
-If none of the above solutions work:
-
-1. Open Command Prompt
-2. Navigate to the project folder
-3. Run:
-   ```
-   venv\Scripts\python -m app.main
-   ```
-4. Copy the full error traceback
-5. Share with your system administrator
-
----
-
-## Data Recovery
-
-If the database is corrupted:
-
-1. Check `data\backups\` for recent backup files
-2. Use the **Backup** screen (if the app starts)
-3. Or manually, with the app **closed**:
-   - Copy a backup ZIP to a temporary location
-   - Extract `transit_camp.db` and `.keyfile`
-   - Delete `transit_camp.db-wal` and `transit_camp.db-shm` in `data\` if they exist
-   - Replace the files in `data\`
-   - Restart the application
+- `run.bat` says that setup has not been run: run `setup.bat` first. It needs internet.
+- A package fails to install: run `venv\Scripts\python -m pip install -r requirements.txt` and read the last lines.
+- To see errors as they happen: `venv\Scripts\python -m app.main`

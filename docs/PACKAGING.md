@@ -1,109 +1,42 @@
-# Packaging Instructions
+# Making the ZIP to hand over
 
-## How to Build a Distributable ZIP
+The ZIP holds a finished Windows program. The other laptop needs no Python, no internet and no setup.
 
-This document explains how to create a distributable package that can be shared with other users.
+## Make it
 
----
+Do this on a laptop where `setup.bat` has been run.
 
-## Option A: Automated ZIP Build (Recommended)
-
-Use the included `build_zip.py` script to create a clean distributable ZIP automatically.
-
-### Steps:
-
-1. Open a command prompt in the project folder
-2. Run:
-   ```
-   python build_zip.py
-   ```
-3. Output: `TransitCampManager_v1.0.zip` in the project root
-
-The script automatically:
-- Includes all source code, docs, batch scripts, and `INSTALL.txt`
-- Excludes `venv/`, `data/`, `__pycache__/`, `.git/`, build artifacts
-- Creates empty `data/` subdirectory structure inside the ZIP
-- Shows a summary of files included and ZIP size
-
-### What the ZIP contains:
 ```
-TransitCampManager/
-  ├── INSTALL.txt           ★ Simple 3-step guide for novices
-  ├── setup.bat             ★ One-click dependency installation
-  ├── run.bat               ★ Launch the application
-  ├── README.md
-  ├── TROUBLESHOOTING.md
-  ├── requirements.txt
-  ├── build.bat
-  ├── build_zip.py
-  ├── app/                  (all source code)
-  ├── docs/                 (documentation)
-  └── data/                 (empty directory structure)
+venv\Scripts\python -m pip install pyinstaller
+venv\Scripts\python build_zip.py
 ```
 
-### User instructions (share these):
-1. Extract the ZIP to any folder
-2. Read `INSTALL.txt`
-3. Double-click `setup.bat` (needs internet, one time only)
-4. Double-click `run.bat`
+The first line is needed once, with internet. The second takes about a minute and makes `TransitCamp_v1.1.0.zip`, about 25 MB.
 
----
+`build_zip.py` runs the finished program once before it makes the ZIP. It registers someone, makes a label, a report, an export and a backup, and opens every screen. If anything fails, it says why and makes no ZIP. It also stops if records or a key would end up in the ZIP.
 
-## Option B: Standalone Executable (No Python Required)
+## What is in it
 
-Uses PyInstaller to create a self-contained `.exe`.
-
-### Prerequisites:
-- Complete setup via `setup.bat` first
-- PyInstaller: `pip install pyinstaller`
-
-### Steps:
-
-1. **Run the build script:**
-   ```
-   build.bat
-   ```
-
-2. **Output:** `dist\TransitCampManager\`
-   - Contains `TransitCampManager.exe` and all dependencies
-   - Create `data\` subfolders inside if needed
-
-3. **Create ZIP:**
-   - Navigate to `dist\`
-   - Zip the entire `TransitCampManager\` folder
-   - Name it: `TransitCampManager_Standalone_v1.0.zip`
-
-4. **User instructions:**
-   1. Extract ZIP
-   2. Run `TransitCampManager.exe`
-   3. No Python or internet required!
-
-### Troubleshooting Build Issues:
-
-- **Anti-virus blocks .exe:** Add exception for build folder
-- **Missing DLLs:** Ensure build is run from the same machine type as target
-- **Large file size (~200MB):** Normal for PyInstaller bundles
-- **customtkinter assets missing:** The `--collect-all customtkinter` flag handles this
-
----
-
-## Option C: Using `zipapp` (Single Python Zipapp)
-
-A lighter alternative if Python is available on target:
-
-```bash
-python -m zipapp app --main app.main:main --output TransitCamp.pyz
+```
+Transit Camp/
+  Transit Camp.exe      double-click this
+  READ ME FIRST.txt     from INSTALL.txt
+  User guide.pdf
+  _internal/            parts of the program
 ```
 
-Users run: `python TransitCamp.pyz`
+The app makes its own empty `data` folder the first time it starts.
 
----
+## Before you hand it over
 
-## Distribution Checklist
+- [ ] All tests pass: `venv\Scripts\python -m unittest`
+- [ ] For a new version, change `APP_VERSION` in `app/config.py`
+- [ ] If a screen changed, update the pictures in `docs/guide` and make the guide again
+- [ ] Try the ZIP on another laptop, without internet
+- [ ] Go through [the testing checklist](TESTING_CHECKLIST.md) with the real scanner and printer
 
-- [ ] Automated tests pass: `venv\Scripts\python -m unittest`
-- [ ] No sensitive data in the package (empty `data/` folder)
-- [ ] README.md included
-- [ ] TROUBLESHOOTING.md included
-- [ ] setup.bat tested on a clean Windows machine
-- [ ] Test the application end-to-end before packaging
+## Good to know
+
+- The program is not signed, so Windows or an antivirus may ask about it. The user guide explains what to click. A ZIP copied from a USB drive usually raises no question.
+- It runs on 64-bit Windows 10 and 11.
+- To update a camp, they copy their `data` folder into the new version. The steps are on page 15 of the user guide.

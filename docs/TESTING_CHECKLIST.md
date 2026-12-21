@@ -5,9 +5,9 @@ Things to try by hand on the camp laptop. The automatic tests cover the rest:
 
 ## 1. Start and log in
 
-- [ ] `setup.bat` and `run.bat` work on a clean Windows computer
-- [ ] First login `admin` / `admin@123` asks for a new password
-- [ ] The app works with the internet switched off
+- [ ] The ZIP works on a laptop without Python and without internet
+- [ ] The first start asks for a password, then offers to set the beds
+- [ ] **Help** opens the user guide
 - [ ] An operator sees no Admin, Backup or Export
 
 ## 2. Reader and labels
