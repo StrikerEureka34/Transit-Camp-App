@@ -56,7 +56,7 @@ class LoginFrame(ctk.CTkFrame):
         self.login_btn.pack(pady=(5, 5))
 
         # Hint
-        make_label(inner, "Default: admin / admin@123", size=11,
+        make_label(inner, "First time here? The first login is in INSTALL.txt", size=11,
                    color=COLORS['text_secondary']).pack(pady=(10, 0))
 
         # Bind Enter key
@@ -79,3 +79,50 @@ class LoginFrame(ctk.CTkFrame):
         else:
             self.error_label.configure(text=msg)
             self.password_entry.delete(0, 'end')
+
+
+class NewPasswordFrame(ctk.CTkFrame):
+    """Shown after logging in with the default password; there is no way past it."""
+
+    def __init__(self, parent, auth_service, on_done):
+        super().__init__(parent, fg_color=COLORS['bg_primary'])
+        self.auth = auth_service
+        self.on_done = on_done
+
+        card = ctk.CTkFrame(self, fg_color=COLORS['bg_secondary'], corner_radius=16,
+                            border_width=1, border_color=COLORS['border'])
+        card.place(relx=0.5, rely=0.5, anchor='center')
+        inner = ctk.CTkFrame(card, fg_color='transparent')
+        inner.pack(padx=50, pady=40)
+
+        make_label(inner, "Choose a new password", size=20, bold=True,
+                   color=COLORS['accent']).pack(pady=(0, 5))
+        make_label(inner, "The default password is known to everyone.\n"
+                          "Write the new one down: it cannot be recovered.",
+                   size=13, color=COLORS['text_secondary']).pack(pady=(0, 20))
+
+        make_label(inner, "New password (at least 6 characters)", size=13, bold=True).pack(anchor='w')
+        self.first = make_entry(inner, width=320, show="●")
+        self.first.pack(pady=(3, 12))
+        make_label(inner, "Type it again", size=13, bold=True).pack(anchor='w')
+        self.second = make_entry(inner, width=320, show="●")
+        self.second.pack(pady=(3, 8))
+
+        self.error_label = make_label(inner, "", size=12, color=COLORS['error'])
+        self.error_label.pack(pady=(0, 8))
+        make_button(inner, "Save and Continue", command=self._save, width=320, height=46,
+                    color=COLORS['success']).pack()
+
+        self.first.bind('<Return>', lambda e: self.second.focus())
+        self.second.bind('<Return>', lambda e: self._save())
+        self.after(100, self.first.focus)
+
+    def _save(self):
+        if self.first.get() != self.second.get():
+            self.error_label.configure(text="The two passwords are not the same.")
+            return
+        ok, msg = self.auth.change_password(self.auth.user_id, self.first.get())
+        if ok:
+            self.on_done()
+        else:
+            self.error_label.configure(text=msg)

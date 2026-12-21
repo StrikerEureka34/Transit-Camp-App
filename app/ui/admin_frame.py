@@ -162,7 +162,9 @@ class AdminFrame(ctk.CTkFrame):
             ).pack(side='left', padx=2)
 
     def _toggle_user(self, user_id, active):
-        self.ctrl.auth.toggle_user(user_id, active)
+        ok, msg = self.ctrl.auth.toggle_user(user_id, active)
+        if not ok:
+            MessageBox(self.winfo_toplevel(), "User", msg, msg_type='error')
         self._refresh_user_list()
 
     def _reset_password(self, user_id):
@@ -268,13 +270,6 @@ class AdminFrame(ctk.CTkFrame):
                     command=lambda: self._export('excel'),
                     width=240, color=COLORS['success']).pack(side='left', padx=8)
 
-        # Access control note
-        if not self.ctrl.auth.is_admin:
-            overlay = ctk.CTkFrame(tab, fg_color=COLORS['bg_primary'])
-            overlay.place(relx=0, rely=0, relwidth=1, relheight=1)
-            make_label(overlay, "⚠  Admin access required for export.",
-                       size=18, bold=True, color=COLORS['warning']).place(
-                relx=0.5, rely=0.5, anchor='center')
 
     def _export(self, mode: str):
         if not self.ctrl.auth.is_admin:

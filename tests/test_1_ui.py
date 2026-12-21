@@ -13,7 +13,7 @@ class RestoreScreen(UITest):
         self.path = backup.create_backup()
 
     def test_restore_returns_to_login_even_for_a_user_not_in_the_backup(self):
-        self.app.auth.create_user('later', 'secret1', 'admin')
+        self.auth.create_user('later', 'secret1', 'admin')
         self.login('later', 'secret1')
         self.svc.register_soldier(soldier(army_no='7654321B', name='Second Man'))
         self.frame('backup')._do_restore(self.path)

@@ -17,7 +17,8 @@ class UITest(unittest.TestCase):
         self._startfile = os.startfile
         os.startfile = lambda path, verb='open': (
             self.printed if verb == 'print' else self.opened).append(os.path.basename(path))
-        fresh_app()
+        self.auth, _ = fresh_app()
+        self.auth.change_password(self.auth.user_id, self.PASSWORD)
         from app.services.soldier_service import SoldierService
         from app.ui.app_window import AppWindow
         self.svc = SoldierService()
@@ -44,7 +45,7 @@ class UITest(unittest.TestCase):
             self.app.update()
             time.sleep(0.005)
 
-    def login(self, user=config.DEFAULT_ADMIN_USER, password=config.DEFAULT_ADMIN_PASS):
+    def login(self, user=config.DEFAULT_ADMIN_USER, password=PASSWORD):
         frame = self.app.frames['login']
         for entry, text in ((frame.username_entry, user), (frame.password_entry, password)):
             entry.delete(0, 'end')

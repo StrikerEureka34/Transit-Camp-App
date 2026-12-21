@@ -60,9 +60,12 @@ class DashboardFrame(ctk.CTkFrame):
             ("🏷  Scan Label", 'scan', COLORS['info']),
             ("🔍  Search Records", 'search', COLORS['btn_primary']),
             ("🖨  Print QR", 'search', COLORS['accent']),
-            ("⚙  Admin Panel", 'admin', '#6A5ACD'),
-            ("💾  Backup / Restore", 'backup', COLORS['warning']),
         ]
+        if self.ctrl.auth.is_admin:
+            buttons_config += [
+                ("⚙  Admin Panel", 'admin', '#6A5ACD'),
+                ("💾  Backup / Restore", 'backup', COLORS['warning']),
+            ]
 
         for i, (text, nav, color) in enumerate(buttons_config):
             row, col = divmod(i, 3)

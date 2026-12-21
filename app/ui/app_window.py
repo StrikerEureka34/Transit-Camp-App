@@ -10,7 +10,7 @@ from app.config import (
 )
 from app.services.auth_service import AuthService
 
-from app.ui.login_frame import LoginFrame
+from app.ui.login_frame import LoginFrame, NewPasswordFrame
 from app.ui.dashboard_frame import DashboardFrame
 from app.ui.register_frame import RegisterFrame
 from app.ui.scan_frame import ScanFrame
@@ -58,6 +58,11 @@ class AppWindow(ctk.CTk):
 
     def _on_login_success(self):
         self._clear_all()
+        if self.auth.must_change_password:
+            frame = NewPasswordFrame(self, self.auth, self._on_login_success)
+            frame.pack(fill='both', expand=True)
+            self.frames['new_password'] = frame
+            return
         self._build_main_layout()
         self.show_frame('dashboard')
 
@@ -114,9 +119,9 @@ class AppWindow(ctk.CTk):
             ('register',  '➕  Register'),
             ('scan',      '🏷  Scan Label'),
             ('search',    '🔍  Search'),
-            ('admin',     '⚙  Admin'),
-            ('backup',    '💾  Backup'),
         ]
+        if self.auth.is_admin:
+            nav_items += [('admin', '⚙  Admin'), ('backup', '💾  Backup')]
 
         self._nav_buttons = {}
         for key, text in nav_items:
@@ -144,8 +149,9 @@ class AppWindow(ctk.CTk):
         self.frames['scan'] = ScanFrame(self._content, self)
         self.frames['search'] = SearchFrame(self._content, self)
         self.frames['detail'] = SoldierDetailFrame(self._content, self)
-        self.frames['admin'] = AdminFrame(self._content, self)
-        self.frames['backup'] = BackupFrame(self._content, self)
+        if self.auth.is_admin:
+            self.frames['admin'] = AdminFrame(self._content, self)
+            self.frames['backup'] = BackupFrame(self._content, self)
 
     # ══════════════════════════════════════════════════════════════════════
     #  NAVIGATION
@@ -153,7 +159,7 @@ class AppWindow(ctk.CTk):
 
     def show_frame(self, name: str):
         """Switch the visible content frame and push history."""
-        if self._current_frame == name:
+        if self._current_frame == name or name not in self.frames:
             return
         # Push current onto history stack
         if self._current_frame and self._current_frame != name:
@@ -177,9 +183,7 @@ class AppWindow(ctk.CTk):
             old_frame.pack_forget()
 
         # Show new
-        frame = self.frames.get(name)
-        if frame is None:
-            return
+        frame = self.frames[name]
         frame.pack(fill='both', expand=True)
         self._current_frame = name
 

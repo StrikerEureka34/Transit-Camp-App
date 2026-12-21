@@ -50,8 +50,9 @@ class SearchFrame(ctk.CTkFrame):
                     width=130, color=COLORS['info']).pack(side='left', padx=5)
         make_button(bar_inner, "📋 Show All", command=self._show_all,
                     width=130, color=COLORS['btn_primary']).pack(side='left', padx=5)
-        make_button(bar_inner, "📦 Export ZIP", command=self._export_zip,
-                    width=130, color=COLORS['accent']).pack(side='left', padx=5)
+        if self.ctrl.auth.is_admin:
+            make_button(bar_inner, "📦 Export ZIP", command=self._export_zip,
+                        width=130, color=COLORS['accent']).pack(side='left', padx=5)
 
         # Results info
         self.info_label = make_label(self, "Enter a search term or click 'Show All'.",
