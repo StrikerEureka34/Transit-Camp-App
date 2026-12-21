@@ -4,4 +4,3 @@ python-barcode[images]>=0.16
 Pillow>=10.0.0
 cryptography>=41.0.0
 openpyxl>=3.1.0
-tkcalendar>=1.6.1

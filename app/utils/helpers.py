@@ -39,15 +39,6 @@ def calculate_stay_duration(reporting_date, reporting_time, despatch_date, despa
         return ""
 
 
-def resource_path(relative_path: str) -> str:
-    """Resolve a resource path for both dev and packaged (PyInstaller) modes."""
-    if getattr(sys, 'frozen', False):
-        base = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
-    else:
-        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base, relative_path)
-
-
 def print_file(filepath: str) -> bool:
     """Open the Windows print window for a file. False if Windows cannot print it."""
     try:

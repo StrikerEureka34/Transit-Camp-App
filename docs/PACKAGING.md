@@ -101,7 +101,7 @@ Users run: `python TransitCamp.pyz`
 
 ## Distribution Checklist
 
-- [ ] Default admin password unchanged (user changes on first login)
+- [ ] Automated tests pass: `venv\Scripts\python -m unittest`
 - [ ] No sensitive data in the package (empty `data/` folder)
 - [ ] README.md included
 - [ ] TROUBLESHOOTING.md included

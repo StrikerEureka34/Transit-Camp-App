@@ -26,6 +26,7 @@ EXCLUDE_DIRS = {
     "venv",
     "__pycache__",
     ".pytest_cache",
+    "tests",
     "data",
     "build",
     "dist",

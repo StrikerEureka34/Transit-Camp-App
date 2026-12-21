@@ -58,9 +58,8 @@ STEP 3 — RUN THE APPLICATION
           Username:  admin
           Password:  admin@123
 
-   c) *** CHANGE THE DEFAULT PASSWORD ***
-      Go to  Admin Panel → Users → Reset Password
-      to set a new password for the admin account.
+   c) The app asks you to choose a new password.
+      WRITE IT DOWN: it cannot be recovered.
 
    That's it! From now on, just double-click run.bat
    to start the application.
@@ -102,6 +101,6 @@ For more detailed help, open:  TROUBLESHOOTING.md
    Username:  admin
    Password:  admin@123
 
-   CHANGE THIS PASSWORD IMMEDIATELY after first login.
+   For the first login only. The app then asks for a new one.
 
 ================================================================

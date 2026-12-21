@@ -17,7 +17,7 @@ Manual testing checklist for the Military Transit Camp Management System.
 
 ## 2. Authentication
 
-- [ ] Default login works: `admin` / `admin@123`
+- [ ] First login `admin` / `admin@123` works and forces a new password
 - [ ] Invalid username shows error message
 - [ ] Invalid password shows error message
 - [ ] Empty fields show validation message
@@ -47,9 +47,9 @@ Manual testing checklist for the Military Transit Camp Management System.
 - [ ] Rank dropdown has correct values
 - [ ] Mode of Dispatch dropdown has correct values
 - [ ] Reporting Date auto-fills with today via **calendar picker** (📅 button)
-- [ ] Reporting Time auto-fills with current time via **time spinner** (▲/▼)
+- [ ] Reporting Time auto-fills with current time; `0800` and `08:00` both work
 - [ ] Despatch Date picker works
-- [ ] Despatch Time picker works
+- [ ] Despatch Time starts blank
 - [ ] **Stay duration auto-calculates** when both dates/times are set
 - [ ] Validation: empty Army No shows error
 - [ ] Validation: empty Name shows error
@@ -109,7 +109,8 @@ Manual testing checklist for the Military Transit Camp Management System.
 - [ ] "Show Code" opens the label preview, with all four buttons visible
 - [ ] "Print Code" prints the barcode and ID only
 - [ ] "Regenerate" redraws the label
-- [ ] "Add Visit" opens new visit dialog
+- [ ] "Add Visit" opens new visit dialog and locks the rest of the app
+- [ ] "Mark as Left" records the departure on the same visit
 - [ ] Visit dialog has all required fields
 - [ ] Visit dialog validation works
 - [ ] New visit appears in history after save
@@ -127,7 +128,7 @@ Manual testing checklist for the Military Transit Camp Management System.
 - [ ] Disable user works
 - [ ] Enable user works
 - [ ] Reset Password dialog works
-- [ ] Operator role cannot access export (if enforced)
+- [ ] Operator sees no Admin, Backup or Export
 
 ---
 

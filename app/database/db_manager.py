@@ -118,11 +118,6 @@ class DatabaseManager:
             )
             self._get_conn().commit()
 
-    def delete_user(self, user_id: int):
-        with self._lock:
-            self._get_conn().execute("DELETE FROM users WHERE id=?", (user_id,))
-            self._get_conn().commit()
-
     # ══════════════════════════════════════════════════════════════════════
     #  SOLDIER OPERATIONS
     # ══════════════════════════════════════════════════════════════════════
@@ -287,11 +282,6 @@ class DatabaseManager:
             self._get_conn().execute(
                 f"UPDATE visits SET {','.join(parts)} WHERE id=?", vals
             )
-            self._get_conn().commit()
-
-    def delete_visit(self, visit_id: int):
-        with self._lock:
-            self._get_conn().execute("DELETE FROM visits WHERE id=?", (visit_id,))
             self._get_conn().commit()
 
     def get_today_visit_count(self) -> int:

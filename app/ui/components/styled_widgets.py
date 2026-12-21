@@ -6,7 +6,7 @@ import tkinter
 from datetime import datetime
 
 import customtkinter as ctk
-from app.config import COLORS, FONT_FAMILY, FONT_SIZE_MD, FONT_SIZE_SM
+from app.config import COLORS, FONT_FAMILY, FONT_SIZE_MD
 
 
 # ── Convenience Constructors ──────────────────────────────────────────────────
@@ -76,23 +76,6 @@ def make_option_menu(parent, values, variable=None, width=280, command=None, **k
     )
 
 
-def make_combobox(parent, values, variable=None, width=280, **kw):
-    return ctk.CTkComboBox(
-        parent, values=values, variable=variable,
-        width=width, height=40,
-        font=ctk.CTkFont(family=FONT_FAMILY, size=FONT_SIZE_MD),
-        fg_color=COLORS['bg_input'],
-        border_color=COLORS['border'],
-        button_color=COLORS['btn_primary'],
-        button_hover_color=COLORS['btn_hover'],
-        dropdown_fg_color=COLORS['bg_secondary'],
-        dropdown_hover_color=COLORS['btn_primary'],
-        text_color=COLORS['text_primary'],
-        corner_radius=6,
-        **kw,
-    )
-
-
 # ── Styled Card Frame ────────────────────────────────────────────────────────
 
 class CardFrame(ctk.CTkFrame):
@@ -103,19 +86,6 @@ class CardFrame(ctk.CTkFrame):
         kw.setdefault('border_width', 1)
         kw.setdefault('border_color', COLORS['border'])
         super().__init__(parent, **kw)
-
-
-# ── Status Badge ──────────────────────────────────────────────────────────────
-
-def make_badge(parent, text, bg_color=COLORS['success']):
-    return ctk.CTkLabel(
-        parent, text=f"  {text}  ",
-        font=ctk.CTkFont(family=FONT_FAMILY, size=FONT_SIZE_SM, weight='bold'),
-        fg_color=bg_color,
-        corner_radius=6,
-        text_color='white',
-        height=28,
-    )
 
 
 # ── Pop-up base ──────────────────────────────────────────────────────────────

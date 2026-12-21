@@ -30,9 +30,7 @@ Should show `Python 3.10.x` or higher.
 - Ensure you have **active internet connection**
 - Try running manually:
   ```
-  venv\Scripts\activate
-  pip install --upgrade pip
-  pip install -r requirements.txt
+  venv\Scripts\python -m pip install -r requirements.txt
   ```
 - If behind a proxy:
   ```
@@ -67,8 +65,7 @@ Should show `Python 3.10.x` or higher.
 1. Open Command Prompt manually:
    ```
    cd C:\path\to\Recruitment_App_Project
-   venv\Scripts\activate
-   python -m app.main
+   venv\Scripts\python -m app.main
    ```
 2. Read the error message that appears
 3. Common causes:
@@ -97,11 +94,12 @@ Should show `Python 3.10.x` or higher.
 
 ### 6. "Login failed" with correct credentials
 
-**Problem:** Can't log in even with admin/admin@123.
+**Problem:** Can't log in.
 
 **Solutions:**
-- Ensure you're typing exactly: `admin` / `admin@123`
-- If password was changed and forgotten:
+- The first login ever is `admin` / `admin@123`; after that, use the password you chose
+- Forgot an operator's password? An admin can reset it in **Admin → Users**
+- Forgot the only admin password? **Copy the `data` folder somewhere safe first**, then:
   1. Delete `data\transit_camp.db`
   2. Delete `data\.keyfile`
   3. Restart the app – a fresh database will be created
@@ -126,8 +124,7 @@ Should show `Python 3.10.x` or higher.
 
 **Solution:**
 ```
-venv\Scripts\activate
-pip install openpyxl
+venv\Scripts\python -m pip install openpyxl
 ```
 
 ---
@@ -143,15 +140,15 @@ pip install openpyxl
 
 ---
 
-### 10. Date/time pickers not working
+### 10. Date or time not accepted
 
-**Problem:** Calendar dropdown or time spinner doesn't appear.
+**Problem:** The calendar does not appear, or a time is refused.
 
 **Solutions:**
 - Click the **📅 button** next to the date field (not the text field itself)
-- For time, use the **▲ / ▼ arrows** to increment or decrement hours/minutes
+- Type times in 24-hour form: `0800` or `08:00`
 - If the calendar popup is off-screen, try maximizing the app window
-- You can also type dates manually in `DD-MM-YYYY` format and times in `HH:MM` format
+- You can also type dates manually in `DD-MM-YYYY` format
 
 ---
 
@@ -177,6 +174,17 @@ Use the **sidebar navigation** buttons to go directly to any page.
 
 ---
 
+### 13. "Cannot open the records" when starting
+
+**Problem:** The key file `data\.keyfile` is missing or belongs to another copy of the app.
+
+**Solutions:**
+- Copy `.keyfile` back into `data` from the original computer. It is hidden: in Explorer turn on **View → Show → Hidden items**
+- Or open your latest backup ZIP and copy `.keyfile` from inside it
+- When moving the app, always copy the whole `data` folder, including hidden files
+
+---
+
 ## Getting Help
 
 If none of the above solutions work:
@@ -185,8 +193,7 @@ If none of the above solutions work:
 2. Navigate to the project folder
 3. Run:
    ```
-   venv\Scripts\activate
-   python -m app.main
+   venv\Scripts\python -m app.main
    ```
 4. Copy the full error traceback
 5. Share with your system administrator
@@ -199,8 +206,9 @@ If the database is corrupted:
 
 1. Check `data\backups\` for recent backup files
 2. Use the **Backup & Restore** feature (if the app starts)
-3. Or manually:
+3. Or manually, with the app **closed**:
    - Copy a backup ZIP to a temporary location
    - Extract `transit_camp.db` and `.keyfile`
+   - Delete `transit_camp.db-wal` and `transit_camp.db-shm` in `data\` if they exist
    - Replace the files in `data\`
    - Restart the application

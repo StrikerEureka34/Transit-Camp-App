@@ -16,13 +16,13 @@ This system replaces manual register-based tracking at military transit camps. W
 | **QR Code Generation** | Printable QR labels with soldier info, sent to Windows printer automatically |
 | **Label Scanning** | USB barcode reader for instant record retrieval with back/reset controls |
 | **Windows Print** | Barcode and ID only (no personal details) sent directly to the Windows print dialog on registration and on demand |
-| **Visit Tracking** | Full history of all transit camp visits per soldier |
-| **Date & Time Pickers** | Calendar dropdown for dates, spinner for time – no typing required |
+| **Visit Tracking** | Full history of all visits per soldier, with **Mark as Left** for departures |
+| **Date & Time Pickers** | Calendar dropdown for dates, 24-hour box for times (type `0800` or `08:00`) |
 | **Auto Stay Duration** | Duration between reporting and dispatch dates calculated automatically |
 | **Search** | Search by Army No, Name, System ID, Rank, or Formation |
 | **Export** | CSV, Excel, and ZIP bundle export of all data |
 | **Admin Panel** | User management, audit logs, data export |
-| **Backup & Restore** | One-click database backup with ZIP compression |
+| **Backup & Restore** | One-click backup; every backup is checked before it is saved or restored |
 | **Security** | Role-based access, password hashing (PBKDF2), field-level encryption (Fernet) |
 | **Offline Operation** | Works completely offline after initial setup |
 
@@ -54,7 +54,7 @@ This system replaces manual register-based tracking at military transit camps. W
 2. Login with default credentials:
    - **Username:** `admin`
    - **Password:** `admin@123`
-3. ⚠ **Change the default password immediately** via Admin Panel → Users
+3. ⚠ **Choose a new password** when asked. Write it down: it cannot be recovered
 
 ---
 
@@ -97,10 +97,6 @@ Recruitment_App_Project/
 │   │   ├── db_manager.py      # CRUD operations, encryption, thread safety
 │   │   └── backup.py          # Backup / restore logic
 │   │
-│   ├── models/
-│   │   ├── soldier.py         # Soldier & Visit dataclasses
-│   │   └── user.py            # User dataclass
-│   │
 │   ├── services/
 │   │   ├── auth_service.py    # Login, user management, RBAC
 │   │   ├── soldier_service.py # Business logic orchestration
@@ -118,7 +114,7 @@ Recruitment_App_Project/
 │   │   ├── admin_frame.py     # User mgmt, logs, export
 │   │   ├── backup_frame.py    # Backup, restore & data export
 │   │   └── components/
-│   │       ├── styled_widgets.py    # Reusable UI (DatePicker, TimePicker…)
+│   │       ├── styled_widgets.py    # Reusable UI (pop-ups, DatePicker…)
 │   │       └── qr_print_dialog.py   # QR print preview + Windows print
 │   │
 │   └── utils/
@@ -203,7 +199,7 @@ Recruitment_App_Project/
 |---|---|
 | **Authentication** | Username/password login required |
 | **Password Storage** | PBKDF2-SHA256 with 260,000 iterations + random salt |
-| **Role-Based Access** | Admin (full access) / Operator (no export, no user management) |
+| **Role-Based Access** | Admin (full access) / Operator (no export, backup or user management) |
 | **Data Encryption** | Sensitive fields (Army No, Name, ID Card, Mobile) encrypted with Fernet (AES-128-CBC) |
 | **Key Storage** | Encryption key in hidden `.keyfile`, separate from database |
 | **Audit Trail** | All actions logged with user, timestamp, and details |
@@ -217,7 +213,7 @@ Recruitment_App_Project/
 1. Click **Register** in sidebar
 2. Fill in personal details (Army No, Rank, Name, etc.)
 3. Pick dates using the **calendar dropdown** (click the 📅 button)
-4. Pick times using the **time spinner** (▲/▼ buttons)
+4. Type times in 24-hour form: `0800` or `08:00`
 5. **Stay duration is calculated automatically** when both dates are set
 6. Click **Register & Generate QR**
 7. The **Windows print dialog** opens automatically so you can print the barcode (code and ID only)
@@ -248,7 +244,14 @@ Recruitment_App_Project/
 2. Click **Create Backup Now**
 3. Backup ZIP is saved to `data/backups/`
 4. Copy ZIP to external drive for safekeeping
-5. To restore: select a backup from the list and click **Restore**
+5. To restore: select a backup from the list and click **Restore**, then log in again
+
+A backup ZIP holds the records *and* the key that opens them, so keep the drive locked away.
+The data that was replaced stays in `data/` as `*.before_restore`.
+
+### When a Soldier Leaves
+Open the soldier, then click **Mark as Left** on the visit. Use **Edit** to correct a visit.
+If a returning soldier is registered again, the app offers to open their existing record.
 
 ### Creating the Distributable ZIP
 To share this application with others:
@@ -256,6 +259,13 @@ To share this application with others:
 2. Run: `python build_zip.py`
 3. Share the resulting `TransitCampManager_v1.0.zip`
 4. The recipient follows the 3 steps in `INSTALL.txt`
+
+---
+
+## Tests
+From the project folder: `venv\Scripts\python -m unittest`
+
+The tests use a temporary data folder and never touch your records.
 
 ---
 
