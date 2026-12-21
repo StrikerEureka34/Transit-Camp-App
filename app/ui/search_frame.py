@@ -15,7 +15,7 @@ class SearchFrame(ctk.CTkFrame):
     def __init__(self, parent, app_controller):
         super().__init__(parent, fg_color=COLORS['bg_primary'])
         self.ctrl = app_controller
-        self._results: list[dict] = []
+        self._results: list[dict] | None = None   # None until the first search
         self._build_ui()
 
     def _build_ui(self):
@@ -160,6 +160,10 @@ class SearchFrame(ctk.CTkFrame):
         """Export current results (or all soldiers) as a ZIP with CSVs."""
         from app.services.export_service import ExportService
         from app.ui.components.styled_widgets import MessageBox
+        if self._results == []:
+            MessageBox(self.winfo_toplevel(), "Export",
+                       "Nothing to export: the search found nobody.", msg_type='warning')
+            return
         try:
             exp = ExportService()
             if self._results:

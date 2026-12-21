@@ -7,7 +7,7 @@ from app.config import (COLORS, FONT_FAMILY, FONT_SIZE_MD, FONT_SIZE_LG,
                         RANKS, DISPATCH_MODES, FONT_SIZE_XL)
 from app.ui.components.styled_widgets import (
     make_label, make_entry, make_button, make_option_menu, CardFrame, MessageBox,
-    DatePickerEntry, TimePickerEntry,
+    ConfirmDialog, DatePickerEntry, make_time_entry,
 )
 from app.ui.components.qr_print_dialog import QRPrintDialog
 from app.services.qr_service import QRService
@@ -127,7 +127,7 @@ class RegisterFrame(ctk.CTkFrame):
         container.pack(side=side, padx=8, pady=4, anchor='n')
 
         make_label(container, label, size=12, bold=True).pack(anchor='w')
-        picker = TimePickerEntry(container, width=240, default=default,
+        picker = make_time_entry(container, width=240, default=default,
                                  on_change=self._auto_calc_duration)
         picker.pack(anchor='w', pady=(2, 0))
         self.entries[key] = picker
@@ -208,40 +208,30 @@ class RegisterFrame(ctk.CTkFrame):
         svc = SoldierService()
         data = self._get_form_data()
 
-        # Validate despatch date is after reporting date if both provided
-        if data.get('despatch_date') and data.get('despatch_time'):
-            dur = calculate_stay_duration(
-                data.get('reporting_date', ''), data.get('reporting_time', ''),
-                data.get('despatch_date', ''), data.get('despatch_time', ''),
-            )
-            if dur == 'Invalid dates':
-                MessageBox(self.winfo_toplevel(), "Validation Error",
-                           "Despatch date/time must be after reporting date/time.",
-                           msg_type='error')
-                return
-
-        user_id = self.ctrl.auth.user_id
-        username = self.ctrl.auth.username
-
-        ok, msg, system_id = svc.register_soldier(data, user_id, username)
+        try:
+            ok, msg, system_id = svc.register_soldier(
+                data, self.ctrl.auth.user_id, self.ctrl.auth.username)
+        except Exception as e:
+            MessageBox(self.winfo_toplevel(), "Could Not Save",
+                       f"The soldier was not registered.\n{e}", msg_type='error')
+            return
+        if not ok and system_id:
+            ConfirmDialog(self.winfo_toplevel(), title="Already Registered",
+                          message=f"{msg}\n\nOpen their record to add this visit?",
+                          on_confirm=lambda: self.ctrl.show_soldier_detail(system_id))
+            return
         if not ok:
-            MessageBox(self.winfo_toplevel(), "Validation Error", msg, msg_type='error')
+            MessageBox(self.winfo_toplevel(), "Please Check", msg, msg_type='error')
             return
 
-        # Show success + auto-trigger Windows print dialog for QR label
-        soldier = svc.get_soldier_by_system_id(system_id)
-        qr_path = soldier.get('qr_code_path', '') if soldier else ''
-
-        MessageBox(self.winfo_toplevel(), "Success", msg, msg_type='success')
-
-        if qr_path:
-            # Open the Windows print window for the code; the preview below is the fallback
-            print_file(QRService.print_path(qr_path))
-            # Also show QR preview
-            self.after(400, lambda: QRPrintDialog(
-                self.winfo_toplevel(), qr_path, system_id))
-
         self._clear()
+        label = svc.get_soldier_by_system_id(system_id).get('qr_code_path')
+        if not label:
+            MessageBox(self.winfo_toplevel(), "Registered", msg, msg_type='warning')
+            return
+        # Open the Windows print window for the code; the preview stays as the confirmation
+        print_file(QRService.print_path(label))
+        QRPrintDialog(self.winfo_toplevel(), label, system_id)
 
     def _clear(self):
         for key, widget in self.entries.items():

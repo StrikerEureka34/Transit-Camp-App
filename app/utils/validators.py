@@ -5,6 +5,17 @@ import re
 from datetime import datetime
 
 
+def normalise_army_no(value: str) -> str:
+    """Form used to compare army numbers: '12345-67a' and '1234567 A' are the same."""
+    return re.sub(r'[\s\-/]', '', value or '').upper()
+
+
+def normalise_time(value: str) -> str:
+    """Accept 24-hour time typed without the colon: 0800 -> 08:00."""
+    value = (value or '').strip()
+    return f"{value[:2]}:{value[2:]}" if re.fullmatch(r'\d{4}', value) else value
+
+
 def validate_army_no(value: str):
     if not value or not value.strip():
         return False, "Army No is required"

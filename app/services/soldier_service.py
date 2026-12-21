@@ -1,9 +1,13 @@
 """
 Soldier business-logic service.
 """
+from datetime import datetime
+
 from app.database.db_manager import DatabaseManager
 from app.services.qr_service import QRService
+from app.utils.helpers import calculate_stay_duration
 from app.utils.validators import (
+    normalise_army_no, normalise_time,
     validate_army_no, validate_name, validate_mobile,
     validate_required, validate_date, validate_time,
 )
@@ -16,61 +20,71 @@ class SoldierService:
         self.db = DatabaseManager.get_instance()
         self.qr = QRService()
 
+    # ── Rules ─────────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _master_problem(data: dict) -> str:
+        """What is wrong with a soldier's details, or '' if they are fine."""
+        for ok, msg in (
+            validate_army_no(data.get('army_no', '')),
+            validate_required(data.get('rank', ''), 'Rank'),
+            validate_name(data.get('name', '')),
+            validate_mobile(data.get('mobile_no', '')),
+        ):
+            if not ok:
+                return msg
+        return ''
+
+    @staticmethod
+    def _clean_visit(data: dict) -> tuple[str, dict]:
+        """Returns (problem, visit). The visit has tidy dates and times and its duration."""
+        visit = {**data, 'despatch_date': '', 'despatch_time': '', 'stay_duration': ''}
+        has_left = any((data.get(k) or '').strip() for k in ('despatch_date', 'despatch_time'))
+        for part in ('reporting', 'despatch') if has_left else ('reporting',):
+            date = (data.get(f'{part}_date') or '').strip()
+            time = normalise_time(data.get(f'{part}_time'))
+            for ok, msg in (validate_date(date), validate_time(time)):
+                if not ok:
+                    return f"{part.capitalize()}: {msg}", visit
+            visit[f'{part}_date'] = datetime.strptime(date, '%d-%m-%Y').strftime('%d-%m-%Y')
+            visit[f'{part}_time'] = datetime.strptime(time, '%H:%M').strftime('%H:%M')
+        if has_left:
+            visit['stay_duration'] = calculate_stay_duration(
+                visit['reporting_date'], visit['reporting_time'],
+                visit['despatch_date'], visit['despatch_time'])
+            if visit['stay_duration'] == 'Invalid dates':
+                return "Despatch date/time must be after reporting date/time.", visit
+        return '', visit
+
     # ── Registration ──────────────────────────────────────────────────────
 
     def register_soldier(self, data: dict, user_id: int | None = None,
                          username: str = '') -> tuple[bool, str, str | None]:
-        """Validate, persist and generate QR.  Returns (ok, message, system_id)."""
-        # Validate required master fields
-        for fn, validator in [
-            ('army_no', validate_army_no),
-            ('name', validate_name),
-            ('mobile_no', validate_mobile),
-        ]:
-            ok, msg = validator(data.get(fn, ''))
-            if not ok:
-                return False, msg, None
+        """Validate, persist and generate the label.  Returns (ok, message, system_id).
+        If the army number is already registered: (False, message, existing system_id)."""
+        problem = self._master_problem(data)
+        if not problem:
+            problem, visit = self._clean_visit(data)
+        if problem:
+            return False, problem, None
 
-        ok, msg = validate_required(data.get('rank', ''), 'Rank')
-        if not ok:
-            return False, msg, None
+        existing = self.db.find_by_army_no(data['army_no'])
+        if existing:
+            return False, (f"Army No {existing['army_no']} is already registered as\n"
+                           f"{existing['system_id']} ({existing['rank']} {existing['name']})."
+                           ), existing['system_id']
 
-        # Validate first-visit fields
-        ok, msg = validate_date(data.get('reporting_date', ''))
-        if not ok:
-            return False, msg, None
-        ok, msg = validate_time(data.get('reporting_time', ''))
-        if not ok:
-            return False, msg, None
-
-        # Create soldier master record
-        data['created_by'] = user_id
-        system_id = self.db.create_soldier(data)
-
-        # Generate QR code
-        soldier = self.db.get_soldier_by_system_id(system_id)
-        qr_path = self.qr.generate_qr(system_id, soldier)
-        self.db.update_soldier_qr_path(system_id, qr_path)
-
-        # Create first visit record
-        visit_data = {
-            'soldier_id': soldier['id'],
-            'reporting_date': data.get('reporting_date', ''),
-            'reporting_time': data.get('reporting_time', ''),
-            'despatch_date': data.get('despatch_date', ''),
-            'despatch_time': data.get('despatch_time', ''),
-            'stay_duration': data.get('stay_duration', ''),
-            'mode_of_dispatch': data.get('mode_of_dispatch', ''),
-            'bed_no': data.get('bed_no', ''),
-            'remark': data.get('remark', ''),
-            'created_by': user_id,
-        }
-        self.db.create_visit(visit_data)
-
-        # Audit
+        system_id = self.db.create_soldier({**data, 'created_by': user_id},
+                                           {**visit, 'created_by': user_id})
         self.db.add_audit_log(user_id, username, 'REGISTER_SOLDIER',
                               f"Registered {system_id}")
-        return True, f"Soldier registered successfully.\nSystem ID: {system_id}", system_id
+        msg = f"Soldier registered successfully.\nSystem ID: {system_id}"
+        try:
+            self.regenerate_qr(system_id)
+        except Exception as e:   # the record is safe; the label can be redrawn any time
+            msg += (f"\n\nThe label could not be created ({e}).\n"
+                    "Use Show Code on their page to try again.")
+        return True, msg, system_id
 
     # ── Retrieval ─────────────────────────────────────────────────────────
 
@@ -92,30 +106,41 @@ class SoldierService:
     # ── Updates ───────────────────────────────────────────────────────────
 
     def update_soldier(self, soldier_id: int, data: dict,
-                       user_id: int | None = None, username: str = ''):
+                       user_id: int | None = None, username: str = '') -> tuple[bool, str]:
+        current = self.db.get_soldier_by_id(soldier_id)
+        new = {**current, **data}
+        problem = self._master_problem(new)
+        if problem:
+            return False, problem
+        # Only when the number changes, so duplicates made by older versions stay editable
+        if normalise_army_no(new['army_no']) != normalise_army_no(current['army_no']):
+            other = self.db.find_by_army_no(new['army_no'])
+            if other:
+                return False, f"Army No {other['army_no']} already belongs to {other['system_id']}."
         self.db.update_soldier(soldier_id, data)
         self.db.add_audit_log(user_id, username, 'UPDATE_SOLDIER',
                               f"Updated soldier_id={soldier_id}")
+        return True, "Details updated."
 
     def add_visit(self, data: dict, user_id: int | None = None,
                   username: str = '') -> tuple[bool, str]:
-        ok, msg = validate_date(data.get('reporting_date', ''))
-        if not ok:
-            return False, msg
-        ok, msg = validate_time(data.get('reporting_time', ''))
-        if not ok:
-            return False, msg
-        data['created_by'] = user_id
-        self.db.create_visit(data)
+        problem, visit = self._clean_visit(data)
+        if problem:
+            return False, problem
+        self.db.create_visit({**visit, 'created_by': user_id})
         self.db.add_audit_log(user_id, username, 'ADD_VISIT',
                               f"Added visit for soldier_id={data.get('soldier_id')}")
         return True, "Visit recorded successfully."
 
     def update_visit(self, visit_id: int, data: dict,
-                     user_id: int | None = None, username: str = ''):
-        self.db.update_visit(visit_id, data)
+                     user_id: int | None = None, username: str = '') -> tuple[bool, str]:
+        problem, visit = self._clean_visit(data)
+        if problem:
+            return False, problem
+        self.db.update_visit(visit_id, visit)
         self.db.add_audit_log(user_id, username, 'UPDATE_VISIT',
                               f"Updated visit_id={visit_id}")
+        return True, "Visit updated."
 
     # ── QR ────────────────────────────────────────────────────────────────
 

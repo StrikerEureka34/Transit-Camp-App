@@ -5,6 +5,8 @@ import os
 import sys
 from datetime import datetime
 
+from app.utils.validators import normalise_time
+
 
 def get_timestamp() -> str:
     return datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -22,8 +24,8 @@ def calculate_stay_duration(reporting_date, reporting_time, despatch_date, despa
     """Calculate human-readable stay duration between two date-times."""
     try:
         fmt = '%d-%m-%Y %H:%M'
-        start = datetime.strptime(f"{reporting_date} {reporting_time}", fmt)
-        end = datetime.strptime(f"{despatch_date} {despatch_time}", fmt)
+        start = datetime.strptime(f"{reporting_date} {normalise_time(reporting_time)}", fmt)
+        end = datetime.strptime(f"{despatch_date} {normalise_time(despatch_time)}", fmt)
         delta = end - start
         total_seconds = int(delta.total_seconds())
         if total_seconds < 0:

@@ -35,6 +35,16 @@ def make_entry(parent, placeholder='', width=280, show=None, **kw):
     )
 
 
+def make_time_entry(parent, width=200, default='', on_change=None):
+    """24-hour time box: type 08:00 or 0800."""
+    entry = make_entry(parent, placeholder='HH:MM', width=width)
+    if default:
+        entry.insert(0, default)
+    if on_change:
+        entry.bind('<KeyRelease>', lambda e: on_change())
+    return entry
+
+
 def make_button(parent, text, command=None, width=180, color=None, hover=None,
                 height=42, font_size=FONT_SIZE_MD, **kw):
     return ctk.CTkButton(
@@ -107,18 +117,45 @@ def make_badge(parent, text, bg_color=COLORS['success']):
     )
 
 
+# ── Pop-up base ──────────────────────────────────────────────────────────────
+
+class ModalDialog(ctk.CTkToplevel):
+    """Pop-up that locks the rest of the app until it closes. If it was opened on top
+    of another pop-up, that one is locked in again afterwards."""
+
+    def __init__(self, parent, title: str):
+        super().__init__(parent)
+        self._under = self.grab_current()
+        self.title(title)
+        self.configure(fg_color=COLORS['bg_primary'])
+        self.transient(parent.winfo_toplevel())
+        self.grab_set()
+        self.after(50, self._center)
+
+    def _center(self):
+        self.update_idletasks()
+        w, h = self.winfo_width(), self.winfo_height()
+        pw, ph = self.master.winfo_width(), self.master.winfo_height()
+        px, py = self.master.winfo_rootx(), self.master.winfo_rooty()
+        x = px + (pw - w) // 2
+        y = py + (ph - h) // 2
+        self.geometry(f"+{x}+{y}")
+
+    def destroy(self):
+        super().destroy()
+        if isinstance(self._under, ModalDialog) and self._under.winfo_exists():
+            self._under.grab_set()
+
+
 # ── Confirmation Dialog ──────────────────────────────────────────────────────
 
-class ConfirmDialog(ctk.CTkToplevel):
+class ConfirmDialog(ModalDialog):
     """Simple Yes / No confirmation dialog."""
     def __init__(self, parent, title="Confirm", message="Are you sure?",
                  on_confirm=None, on_cancel=None):
-        super().__init__(parent)
-        self.title(title)
+        super().__init__(parent, title)
         self.geometry("400x200")
         self.resizable(False, False)
-        self.grab_set()
-        self.configure(fg_color=COLORS['bg_primary'])
 
         self._on_confirm = on_confirm
         self._on_cancel = on_cancel
@@ -133,41 +170,26 @@ class ConfirmDialog(ctk.CTkToplevel):
         make_button(btn_frame, "No", command=self._no,
                     width=120, color=COLORS['error']).pack(side='left', padx=10)
 
-        # Centre on parent
-        self.transient(parent)
-        self.after(50, self._center)
-
-    def _center(self):
-        self.update_idletasks()
-        w, h = self.winfo_width(), self.winfo_height()
-        pw, ph = self.master.winfo_width(), self.master.winfo_height()
-        px, py = self.master.winfo_rootx(), self.master.winfo_rooty()
-        x = px + (pw - w) // 2
-        y = py + (ph - h) // 2
-        self.geometry(f"+{x}+{y}")
 
     def _yes(self):
+        self.destroy()   # first, so a pop-up opened by the action keeps its lock
         if self._on_confirm:
             self._on_confirm()
-        self.destroy()
 
     def _no(self):
+        self.destroy()
         if self._on_cancel:
             self._on_cancel()
-        self.destroy()
 
 
 # ── Message Box ───────────────────────────────────────────────────────────────
 
-class MessageBox(ctk.CTkToplevel):
+class MessageBox(ModalDialog):
     """Simple message display dialog."""
     def __init__(self, parent, title="Info", message="", msg_type="info"):
-        super().__init__(parent)
-        self.title(title)
+        super().__init__(parent, title)
         self.geometry("450x200")
         self.resizable(False, False)
-        self.grab_set()
-        self.configure(fg_color=COLORS['bg_primary'])
 
         color_map = {
             'info': COLORS['info'],
@@ -186,17 +208,6 @@ class MessageBox(ctk.CTkToplevel):
         make_button(self, "OK", command=self.destroy, width=100,
                     color=accent).pack(pady=(15, 10))
 
-        self.transient(parent)
-        self.after(50, self._center)
-
-    def _center(self):
-        self.update_idletasks()
-        w, h = self.winfo_width(), self.winfo_height()
-        pw, ph = self.master.winfo_width(), self.master.winfo_height()
-        px, py = self.master.winfo_rootx(), self.master.winfo_rooty()
-        x = px + (pw - w) // 2
-        y = py + (ph - h) // 2
-        self.geometry(f"+{x}+{y}")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -233,8 +244,7 @@ class DatePickerEntry(ctk.CTkFrame):
             self._entry.insert(0, default)
 
         # Fire callback on typing too
-        self._entry.bind('<FocusOut>', lambda e: self._fire_change())
-        self._entry.bind('<Return>', lambda e: self._fire_change())
+        self._entry.bind('<KeyRelease>', lambda e: self._fire_change())
 
     # public interface (same as CTkEntry) ---
     def get(self):
@@ -257,13 +267,9 @@ class DatePickerEntry(ctk.CTkFrame):
         if self._popup and self._popup.winfo_exists():
             self._popup.focus()
             return
-        self._popup = ctk.CTkToplevel(self)
-        self._popup.title('Select Date')
+        self._popup = ModalDialog(self, 'Select Date')
         self._popup.geometry('310x340')
         self._popup.resizable(False, False)
-        self._popup.configure(fg_color=COLORS['bg_primary'])
-        self._popup.transient(self.winfo_toplevel())
-        self._popup.grab_set()
 
         # determine initial date
         try:
@@ -382,119 +388,3 @@ class DatePickerEntry(ctk.CTkFrame):
     def _fire_change(self):
         if self._on_change:
             self._on_change()
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-#  TIME PICKER  –  hour / minute spinbox-style controls
-# ══════════════════════════════════════════════════════════════════════════════
-
-class TimePickerEntry(ctk.CTkFrame):
-    """Time picker with hour and minute scroll buttons.  Value: HH:MM."""
-
-    def __init__(self, parent, width=200, default='', on_change=None, **kw):
-        super().__init__(parent, fg_color='transparent', **kw)
-        self._on_change = on_change
-
-        now = datetime.now()
-        h_init, m_init = now.hour, now.minute
-        if default:
-            try:
-                parts = default.split(':')
-                h_init, m_init = int(parts[0]), int(parts[1])
-            except Exception:
-                pass
-
-        self._hour = h_init
-        self._minute = m_init
-
-        # Container styled like an entry
-        box = ctk.CTkFrame(self, fg_color=COLORS['bg_input'], corner_radius=6,
-                           border_width=1, border_color=COLORS['border'],
-                           height=40)
-        box.pack(side='left', fill='x')
-        box.pack_propagate(False)
-
-        inner = ctk.CTkFrame(box, fg_color='transparent')
-        inner.pack(expand=True)
-
-        btn_font = ctk.CTkFont(size=10, weight='bold')
-        lbl_font = ctk.CTkFont(family=FONT_FAMILY, size=FONT_SIZE_MD, weight='bold')
-        small_btn_kw = dict(width=26, height=16, corner_radius=4,
-                            fg_color=COLORS['btn_primary'],
-                            hover_color=COLORS['btn_hover'],
-                            text_color='white', font=btn_font)
-
-        # Hour column
-        h_col = ctk.CTkFrame(inner, fg_color='transparent')
-        h_col.pack(side='left', padx=4)
-        ctk.CTkButton(h_col, text='▲', command=self._hour_up, **small_btn_kw).pack()
-        self._h_label = ctk.CTkLabel(h_col, text=f'{self._hour:02d}',
-                                      font=lbl_font, text_color=COLORS['text_primary'],
-                                      width=32)
-        self._h_label.pack(pady=1)
-        ctk.CTkButton(h_col, text='▼', command=self._hour_down, **small_btn_kw).pack()
-
-        ctk.CTkLabel(inner, text=':', font=lbl_font,
-                     text_color=COLORS['text_primary']).pack(side='left')
-
-        # Minute column
-        m_col = ctk.CTkFrame(inner, fg_color='transparent')
-        m_col.pack(side='left', padx=4)
-        ctk.CTkButton(m_col, text='▲', command=self._min_up, **small_btn_kw).pack()
-        self._m_label = ctk.CTkLabel(m_col, text=f'{self._minute:02d}',
-                                      font=lbl_font, text_color=COLORS['text_primary'],
-                                      width=32)
-        self._m_label.pack(pady=1)
-        ctk.CTkButton(m_col, text='▼', command=self._min_down, **small_btn_kw).pack()
-
-    # public interface ---
-    def get(self):
-        return f'{self._hour:02d}:{self._minute:02d}'
-
-    def delete(self, start, end):
-        pass  # no-op for compatibility
-
-    def insert(self, index, text):
-        """Set value from HH:MM string."""
-        try:
-            parts = text.strip().split(':')
-            self._hour = max(0, min(23, int(parts[0])))
-            self._minute = max(0, min(59, int(parts[1])))
-        except Exception:
-            return
-        self._refresh_labels()
-
-    def set_time(self, hour, minute):
-        self._hour = max(0, min(23, hour))
-        self._minute = max(0, min(59, minute))
-        self._refresh_labels()
-
-    # --- internals ---
-    def _hour_up(self):
-        self._hour = (self._hour + 1) % 24
-        self._refresh_labels()
-        self._fire()
-
-    def _hour_down(self):
-        self._hour = (self._hour - 1) % 24
-        self._refresh_labels()
-        self._fire()
-
-    def _min_up(self):
-        self._minute = (self._minute + 5) % 60
-        self._refresh_labels()
-        self._fire()
-
-    def _min_down(self):
-        self._minute = (self._minute - 5) % 60
-        self._refresh_labels()
-        self._fire()
-
-    def _refresh_labels(self):
-        self._h_label.configure(text=f'{self._hour:02d}')
-        self._m_label.configure(text=f'{self._minute:02d}')
-
-    def _fire(self):
-        if self._on_change:
-            self._on_change()
-

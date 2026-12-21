@@ -6,23 +6,19 @@ import customtkinter as ctk
 from PIL import Image
 
 from app.config import COLORS, FONT_FAMILY
-from app.ui.components.styled_widgets import make_button, make_label, MessageBox
+from app.ui.components.styled_widgets import make_button, make_label, MessageBox, ModalDialog
 from app.services.qr_service import QRService
 from app.utils.helpers import open_file_external, print_file
 
 
-class QRPrintDialog(ctk.CTkToplevel):
+class QRPrintDialog(ModalDialog):
     """Modal dialog showing a QR label preview with Print / Save buttons."""
 
     def __init__(self, parent, label_path: str, system_id: str = ""):
-        super().__init__(parent)
-        self.title(f"Label – {system_id}")
+        super().__init__(parent, f"Label – {system_id}")
         self.geometry("580x660")
         self.resizable(False, False)
-        self.grab_set()
-        self.configure(fg_color=COLORS['bg_primary'])
         self.label_path = label_path
-        self.transient(parent)
 
         # Buttons first, so they always keep their space
         btn_frame = ctk.CTkFrame(self, fg_color='transparent')
@@ -62,17 +58,6 @@ class QRPrintDialog(ctk.CTkToplevel):
             img_label.pack(pady=5)
         else:
             make_label(self, "Label image not found.", color=COLORS['error']).pack(pady=20)
-
-        self.after(50, self._center)
-
-    def _center(self):
-        self.update_idletasks()
-        w, h = self.winfo_width(), self.winfo_height()
-        pw, ph = self.master.winfo_width(), self.master.winfo_height()
-        px, py = self.master.winfo_rootx(), self.master.winfo_rooty()
-        x = px + (pw - w) // 2
-        y = py + (ph - h) // 2
-        self.geometry(f"+{x}+{y}")
 
     def _print_direct(self):
         """Print the code only; the soldier's details stay on screen."""

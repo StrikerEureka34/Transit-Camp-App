@@ -7,7 +7,7 @@ import customtkinter as ctk
 from app.config import COLORS, FONT_FAMILY, FONT_SIZE_MD, FONT_SIZE_LG, FONT_SIZE_XL
 from app.ui.components.styled_widgets import (
     make_label, make_entry, make_button, make_option_menu,
-    CardFrame, MessageBox, ConfirmDialog,
+    CardFrame, MessageBox, ModalDialog,
 )
 from app.utils.helpers import open_file_external
 
@@ -168,12 +168,8 @@ class AdminFrame(ctk.CTkFrame):
         self._refresh_user_list()
 
     def _reset_password(self, user_id):
-        dialog = ctk.CTkToplevel(self.winfo_toplevel())
-        dialog.title("Reset Password")
+        dialog = ModalDialog(self.winfo_toplevel(), "Reset Password")
         dialog.geometry("380x220")
-        dialog.grab_set()
-        dialog.configure(fg_color=COLORS['bg_primary'])
-        dialog.transient(self.winfo_toplevel())
 
         make_label(dialog, "Enter New Password", size=16, bold=True,
                    color=COLORS['accent']).pack(pady=(25, 15))

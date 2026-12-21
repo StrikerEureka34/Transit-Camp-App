@@ -7,8 +7,8 @@ from app.config import (COLORS, FONT_FAMILY, FONT_SIZE_MD, FONT_SIZE_LG,
                         FONT_SIZE_XL, RANKS, DISPATCH_MODES)
 from app.ui.components.styled_widgets import (
     make_label, make_entry, make_button, make_option_menu,
-    CardFrame, MessageBox, ConfirmDialog,
-    DatePickerEntry, TimePickerEntry,
+    CardFrame, MessageBox, ModalDialog,
+    DatePickerEntry, make_time_entry,
 )
 from app.ui.components.qr_print_dialog import QRPrintDialog
 from app.services.qr_service import QRService
@@ -166,7 +166,7 @@ class SoldierDetailFrame(ctk.CTkFrame):
                         command=self._regen_qr, width=140,
                         color=COLORS['warning']).pack(side='left', padx=5)
             make_button(self.action_bar, "➕ Add Visit",
-                        command=self._show_new_visit_form, width=130,
+                        command=self._show_visit_form, width=130,
                         color=COLORS['success']).pack(side='left', padx=5)
 
         # ── Visit History ─────────────────────────────────────────────────
@@ -192,15 +192,26 @@ class SoldierDetailFrame(ctk.CTkFrame):
         inner = ctk.CTkFrame(card, fg_color='transparent')
         inner.pack(fill='x', padx=15, pady=10)
 
-        make_label(inner, f"Visit #{len(self._visits) - idx}", size=13,
-                   bold=True, color=COLORS['accent']).pack(anchor='w')
+        top = ctk.CTkFrame(inner, fg_color='transparent')
+        top.pack(fill='x')
+        make_label(top, f"Visit #{len(self._visits) - idx}", size=13,
+                   bold=True, color=COLORS['accent']).pack(side='left')
+        has_left = bool(v.get('despatch_date'))
+        make_button(top, "✏ Edit", command=lambda: self._show_visit_form(v),
+                    width=70, height=30, font_size=12,
+                    color=COLORS['info']).pack(side='right', padx=(6, 0))
+        if not has_left:
+            make_button(top, "🚪 Mark as Left",
+                        command=lambda: self._show_visit_form(v, leaving=True),
+                        width=130, height=30, font_size=12,
+                        color=COLORS['success']).pack(side='right')
 
         details_frame = ctk.CTkFrame(inner, fg_color='transparent')
         details_frame.pack(fill='x', pady=5)
 
         visit_fields = [
             ('Reporting', f"{v.get('reporting_date', '')}  {v.get('reporting_time', '')}"),
-            ('Despatch', f"{v.get('despatch_date', '')}  {v.get('despatch_time', '')}"),
+            ('Despatch', f"{v['despatch_date']}  {v.get('despatch_time', '')}" if has_left else 'Still in camp'),
             ('Duration', v.get('stay_duration', '')),
             ('Mode', v.get('mode_of_dispatch', '')),
             ('Bed', v.get('bed_no', '')),
@@ -235,9 +246,12 @@ class SoldierDetailFrame(ctk.CTkFrame):
                 data[key] = widget.get()
             elif isinstance(widget, ctk.CTkEntry):
                 data[key] = widget.get().strip()
-        svc.update_soldier(self._soldier['id'], data,
-                           self.ctrl.auth.user_id, self.ctrl.auth.username)
-        MessageBox(self.winfo_toplevel(), "Saved", "Details updated.", msg_type='success')
+        ok, msg = svc.update_soldier(self._soldier['id'], data,
+                                     self.ctrl.auth.user_id, self.ctrl.auth.username)
+        if not ok:
+            MessageBox(self.winfo_toplevel(), "Please Check", msg, msg_type='error')
+            return
+        MessageBox(self.winfo_toplevel(), "Saved", msg, msg_type='success')
         self.load_soldier(self._soldier['system_id'])
 
     def _fresh_label(self) -> str:
@@ -260,25 +274,33 @@ class SoldierDetailFrame(ctk.CTkFrame):
         MessageBox(self.winfo_toplevel(), "Code Regenerated",
                    "The code has been regenerated.\nClick Show Code to see it.", msg_type='success')
 
-    # ── New Visit Dialog ──────────────────────────────────────────────────
+    # ── Visit form (new, edit, mark as left) ──────────────────────────────────────────────────
 
-    def _show_new_visit_form(self):
+    def _show_visit_form(self, visit: dict | None = None, leaving: bool = False):
         if not self._soldier:
             return
-        dialog = ctk.CTkToplevel(self.winfo_toplevel())
-        dialog.title("Add New Visit")
-        dialog.geometry("750x540")
-        dialog.grab_set()
-        dialog.configure(fg_color=COLORS['bg_primary'])
-        dialog.transient(self.winfo_toplevel())
+        # Fixed now, so the visit can only ever be saved to this soldier
+        soldier_id, system_id = self._soldier['id'], self._soldier['system_id']
+        old = dict(visit or {'reporting_date': get_date_str(), 'reporting_time': get_time_str()})
+        if not old.get('despatch_date'):
+            old['despatch_time'] = ''
+        if leaving:
+            old.update(despatch_date=get_date_str(), despatch_time=get_time_str())
+        title = "Mark as Left" if leaving else "Edit Visit" if visit else "Record New Visit"
 
-        make_label(dialog, "Record New Visit", size=20, bold=True,
-                   color=COLORS['accent']).pack(pady=(20, 15))
+        dialog = ModalDialog(self.winfo_toplevel(), title)
+        dialog.geometry("750x540")
+
+        make_label(dialog, title, size=20, bold=True,
+                   color=COLORS['accent']).pack(pady=(20, 0))
+        make_label(dialog, f"{self._soldier['rank']} {self._soldier['name']}  ({system_id})",
+                   color=COLORS['text_secondary']).pack(pady=(0, 15))
 
         form = ctk.CTkFrame(dialog, fg_color='transparent')
         form.pack(fill='both', expand=True, padx=30)
 
         entries: dict = {}
+        dialog.entries = entries
 
         # ── helper: auto-calc stay duration on date/time change ───────
         def _auto_calc():
@@ -292,11 +314,10 @@ class SoldierDetailFrame(ctk.CTkFrame):
             dur = calculate_stay_duration(
                 rd.get(), rt.get(), dd.get(), dt_.get(),
             )
-            if dur:
-                sd.configure(state='normal')
-                sd.delete(0, 'end')
-                sd.insert(0, dur)
-                sd.configure(state='disabled')
+            sd.configure(state='normal')
+            sd.delete(0, 'end')
+            sd.insert(0, dur)
+            sd.configure(state='disabled')
 
         # ── helper: add a date field ──────────────────────────────────
         def add_date(parent, key, label, default='', row=0, col=0):
@@ -314,10 +335,7 @@ class SoldierDetailFrame(ctk.CTkFrame):
             f = ctk.CTkFrame(parent, fg_color='transparent')
             f.grid(row=row, column=col, padx=8, pady=6, sticky='nw')
             make_label(f, label, size=12, bold=True).pack(anchor='w')
-            picker = TimePickerEntry(f, width=200, on_change=_auto_calc)
-            if default:
-                picker.delete(0, 'end')
-                picker.insert(0, default)
+            picker = make_time_entry(f, width=200, default=default, on_change=_auto_calc)
             picker.pack(anchor='w')
             entries[key] = picker
 
@@ -334,22 +352,23 @@ class SoldierDetailFrame(ctk.CTkFrame):
             ent.pack(anchor='w')
             entries[key] = ent
 
-        add_date(form, 'reporting_date', 'Reporting Date *', get_date_str(), 0, 0)
-        add_time(form, 'reporting_time', 'Reporting Time *', get_time_str(), 0, 1)
-        add_date(form, 'despatch_date', 'Despatch Date', '', 0, 2)
-        add_time(form, 'despatch_time', 'Despatch Time', '', 1, 0)
+        add_date(form, 'reporting_date', 'Reporting Date *', old['reporting_date'], 0, 0)
+        add_time(form, 'reporting_time', 'Reporting Time *', old['reporting_time'], 0, 1)
+        add_date(form, 'despatch_date', 'Despatch Date', old.get('despatch_date', ''), 0, 2)
+        add_time(form, 'despatch_time', 'Despatch Time', old.get('despatch_time', ''), 1, 0)
         add_plain(form, 'stay_duration', 'Stay Duration (auto)', '', 1, 1, disabled=True)
 
         # Mode of dispatch
         mode_frame = ctk.CTkFrame(form, fg_color='transparent')
         mode_frame.grid(row=1, column=2, padx=8, pady=6, sticky='nw')
         make_label(mode_frame, "Mode of Dispatch", size=12, bold=True).pack(anchor='w')
-        mode_var = ctk.StringVar(value='')
+        mode_var = ctk.StringVar(value=old.get('mode_of_dispatch') or '')
         make_option_menu(mode_frame, [''] + DISPATCH_MODES, variable=mode_var,
                          width=200).pack(anchor='w')
 
-        add_plain(form, 'bed_no', 'Bed No', '', 2, 0)
-        add_plain(form, 'remark', 'Remark', '', 2, 1)
+        add_plain(form, 'bed_no', 'Bed No', old.get('bed_no') or '', 2, 0)
+        add_plain(form, 'remark', 'Remark', old.get('remark') or '', 2, 1)
+        _auto_calc()
 
         btn_frame = ctk.CTkFrame(dialog, fg_color='transparent')
         btn_frame.pack(pady=20)
@@ -357,29 +376,32 @@ class SoldierDetailFrame(ctk.CTkFrame):
         def save():
             from app.services.soldier_service import SoldierService
             svc = SoldierService()
-            # Enable stay_duration temporarily to read value
-            entries['stay_duration'].configure(state='normal')
             data = {
-                'soldier_id': self._soldier['id'],
+                'soldier_id': soldier_id,
                 'reporting_date': entries['reporting_date'].get().strip(),
                 'reporting_time': entries['reporting_time'].get().strip(),
                 'despatch_date': entries['despatch_date'].get().strip(),
                 'despatch_time': entries['despatch_time'].get().strip(),
-                'stay_duration': entries['stay_duration'].get().strip(),
                 'mode_of_dispatch': mode_var.get(),
                 'bed_no': entries['bed_no'].get().strip(),
                 'remark': entries['remark'].get().strip(),
             }
-            entries['stay_duration'].configure(state='disabled')
-            ok, msg = svc.add_visit(data, self.ctrl.auth.user_id, self.ctrl.auth.username)
+            who = (self.ctrl.auth.user_id, self.ctrl.auth.username)
+            try:
+                if visit:
+                    ok, msg = svc.update_visit(visit['id'], data, *who)
+                else:
+                    ok, msg = svc.add_visit(data, *who)
+            except Exception as e:
+                ok, msg = False, f"The visit was not saved.\n{e}"
             if ok:
                 dialog.destroy()
                 MessageBox(self.winfo_toplevel(), "Success", msg, msg_type='success')
-                self.load_soldier(self._soldier['system_id'])
+                self.load_soldier(system_id)
             else:
-                MessageBox(dialog, "Validation Error", msg, msg_type='error')
+                MessageBox(dialog, "Please Check", msg, msg_type='error')
 
-        make_button(btn_frame, "✅ Save Visit", command=save,
+        make_button(btn_frame, "✅ Save", command=save,
                     width=160, color=COLORS['success']).pack(side='left', padx=8)
         make_button(btn_frame, "Cancel", command=dialog.destroy,
                     width=100, color='#555555').pack(side='left', padx=8)

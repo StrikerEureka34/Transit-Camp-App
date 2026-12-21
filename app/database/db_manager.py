@@ -9,6 +9,7 @@ from app.config import DB_PATH
 from app.database.schema import SCHEMA_SQL
 from app.utils.encryption import EncryptionManager
 from app.utils.helpers import get_timestamp
+from app.utils.validators import normalise_army_no
 
 
 class DatabaseManager:
@@ -142,12 +143,13 @@ class DatabaseManager:
             new_num = 1
         return f"{prefix}-{new_num:05d}"
 
-    def create_soldier(self, data: dict) -> str:
-        """Create a new soldier record. Returns the generated system_id."""
-        with self._lock:
+    def create_soldier(self, data: dict, first_visit: dict) -> str:
+        """Create a soldier and their first visit together, or neither.
+        Returns the generated system_id."""
+        with self._lock, self._get_conn() as conn:   # commits, or rolls back on error
             system_id = self._generate_system_id()
             enc = self._encrypt_dict(data)
-            self._get_conn().execute(
+            cur = conn.execute(
                 """INSERT INTO soldiers
                    (system_id, army_no, rank, name, fmn, identity_card_no,
                     mobile_no, qr_code_path, created_at, updated_at, created_by)
@@ -166,8 +168,17 @@ class DatabaseManager:
                     data.get('created_by'),
                 ),
             )
-            self._get_conn().commit()
+            self._insert_visit(conn, {**first_visit, 'soldier_id': cur.lastrowid})
             return system_id
+
+    def find_by_army_no(self, army_no: str) -> dict | None:
+        """Oldest soldier with this army number, ignoring case, spaces and dashes."""
+        # ponytail: decrypts every army number; add an indexed hash column past ~10,000 soldiers
+        wanted = normalise_army_no(army_no)
+        for row in self._get_conn().execute("SELECT id, army_no FROM soldiers ORDER BY id"):
+            if normalise_army_no(self._enc.decrypt(row['army_no'])) == wanted:
+                return self.get_soldier_by_id(row['id'])
+        return None
 
     def update_soldier_qr_path(self, system_id: str, qr_path: str):
         with self._lock:
@@ -241,29 +252,19 @@ class DatabaseManager:
     # ══════════════════════════════════════════════════════════════════════
 
     def create_visit(self, data: dict) -> int:
-        with self._lock:
-            cur = self._get_conn().execute(
-                """INSERT INTO visits
-                   (soldier_id, reporting_date, reporting_time, despatch_date,
-                    despatch_time, stay_duration, mode_of_dispatch, bed_no,
-                    remark, created_at, created_by)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
-                (
-                    data['soldier_id'],
-                    data.get('reporting_date', ''),
-                    data.get('reporting_time', ''),
-                    data.get('despatch_date', ''),
-                    data.get('despatch_time', ''),
-                    data.get('stay_duration', ''),
-                    data.get('mode_of_dispatch', ''),
-                    data.get('bed_no', ''),
-                    data.get('remark', ''),
-                    get_timestamp(),
-                    data.get('created_by'),
-                ),
-            )
-            self._get_conn().commit()
-            return cur.lastrowid
+        with self._lock, self._get_conn() as conn:
+            return self._insert_visit(conn, data)
+
+    @staticmethod
+    def _insert_visit(conn, data: dict) -> int:
+        cols = ('reporting_date', 'reporting_time', 'despatch_date', 'despatch_time',
+                'stay_duration', 'mode_of_dispatch', 'bed_no', 'remark')
+        return conn.execute(
+            f"""INSERT INTO visits (soldier_id, {', '.join(cols)}, created_at, created_by)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            (data['soldier_id'], *(data.get(c, '') for c in cols),
+             get_timestamp(), data.get('created_by')),
+        ).lastrowid
 
     def get_visits_for_soldier(self, soldier_id: int) -> list[dict]:
         rows = self._get_conn().execute(
