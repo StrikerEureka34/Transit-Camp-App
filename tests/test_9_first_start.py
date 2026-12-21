@@ -1,6 +1,7 @@
 """A new laptop with nobody to help: first start, the clock, problems at start and the two views."""
 import os
 import sqlite3
+import tkinter
 import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -139,9 +140,20 @@ class StartProblems(unittest.TestCase):
         with open(config.DB_PATH, 'r+b') as f:
             f.write(b'broken' * 500)
 
+    @staticmethod
+    def is_open(window):
+        try:
+            return bool(window.winfo_exists())
+        except tkinter.TclError:
+            return False
+
     def start(self, answer):
         with patch('tkinter.messagebox.askyesno', return_value=answer) as ask, patch('tkinter.messagebox.showinfo') as told:
-            app = main.open_window()
+            made = []
+            begin = app_window.AppWindow.__init__
+            with patch.object(app_window.AppWindow, '__init__', lambda w: (made.append(w), begin(w))[1]):
+                app = main.open_window()
+        self.windows = sum(self.is_open(w) for w in made)
         self.addCleanup(app.destroy)
         app.withdraw()
         return app, ask.called, told.call_args
@@ -152,6 +164,7 @@ class StartProblems(unittest.TestCase):
         self.assertTrue(asked and told)
         self.assertEqual([s['name'] for s in app.auth.db.get_all_soldiers()], ['Kept Safe'])
         self.assertTrue([n for n in os.listdir(config.DATA_DIR) if 'before_restore' in n])
+        self.assertEqual(self.windows, 1, 'the window that failed to open is still there')
         with open(config.LOG_FILE) as f:
             self.assertIn('DatabaseError', f.read())
 

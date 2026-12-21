@@ -80,7 +80,10 @@ def open_window():
         raise                   # busy or no access: the records themselves may be fine
     except sqlite3.DatabaseError as e:
         log_error(type(e), e, e.__traceback__)
+        import tkinter
         from tkinter import messagebox
+        if tkinter._default_root:
+            tkinter._default_root.destroy()     # the window that could not be filled
         if not messagebox.askyesno("The records are damaged", (
                 "The records file cannot be read.\n\nBring back the latest backup? "
                 "The damaged file is kept too, in the data folder.")):
