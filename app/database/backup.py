@@ -3,10 +3,14 @@ Database backup & restore utilities.
 """
 import os
 import shutil
+import sqlite3
+import tempfile
 import zipfile
+from contextlib import closing
 from datetime import datetime
 
 from app.config import DB_PATH, KEY_FILE, BACKUP_DIR, DATA_DIR
+from app.utils.encryption import hide_file, key_matches_database
 
 
 def create_backup() -> str:
@@ -14,14 +18,21 @@ def create_backup() -> str:
     Returns the path to the backup file.
     """
     ts = datetime.now().strftime('%Y%m%d_%H%M%S')
-    backup_name = f"backup_{ts}.zip"
-    backup_path = os.path.join(BACKUP_DIR, backup_name)
+    backup_path = os.path.join(BACKUP_DIR, f"backup_{ts}.zip")
 
-    with zipfile.ZipFile(backup_path, 'w', zipfile.ZIP_DEFLATED) as zf:
-        if os.path.exists(DB_PATH):
-            zf.write(DB_PATH, 'transit_camp.db')
-        if os.path.exists(KEY_FILE):
+    with tempfile.TemporaryDirectory(dir=DATA_DIR) as tmp:
+        # Copy through SQLite: recent changes live in transit_camp.db-wal,
+        # so zipping transit_camp.db directly would miss them.
+        snapshot = os.path.join(tmp, 'transit_camp.db')
+        with closing(sqlite3.connect(DB_PATH)) as src, closing(sqlite3.connect(snapshot)) as dst:
+            src.backup(dst)
+        _check_backup(snapshot, KEY_FILE)
+
+        part = os.path.join(tmp, 'backup.zip')
+        with zipfile.ZipFile(part, 'w', zipfile.ZIP_DEFLATED) as zf:
+            zf.write(snapshot, 'transit_camp.db')
             zf.write(KEY_FILE, '.keyfile')
+        os.replace(part, backup_path)
 
     return backup_path
 
@@ -44,20 +55,74 @@ def list_backups() -> list[dict]:
     return backups
 
 
+def _check_backup(db_path: str, key_path: str):
+    """Raise ValueError unless this is a healthy database with the key that opens it."""
+    try:
+        with closing(sqlite3.connect(db_path)) as conn:
+            healthy = conn.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+            users = conn.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+            conn.execute('SELECT 1 FROM soldiers LIMIT 1')
+            conn.execute('SELECT 1 FROM visits LIMIT 1')
+    except sqlite3.DatabaseError:
+        healthy = users = False
+    if not healthy or not users:
+        raise ValueError("This backup is empty or damaged. Your current data was not changed.")
+    if not key_matches_database(key_path, db_path):
+        raise ValueError("The key in this backup does not open its records. "
+                         "Your current data was not changed.")
+
+
 def restore_backup(backup_path: str):
     """Restore database and key file from a backup ZIP.
     The caller must close the DB connection before calling this,
-    and re-initialize after.
+    and re-initialize after. Raises ValueError, changing nothing, if the backup is bad.
+    The replaced files are kept next to the new ones as *.before_restore.
     """
     if not os.path.exists(backup_path):
         raise FileNotFoundError(f"Backup not found: {backup_path}")
+    if not zipfile.is_zipfile(backup_path):
+        raise ValueError("This file is not a backup made by this app.")
 
-    with zipfile.ZipFile(backup_path, 'r') as zf:
-        names = zf.namelist()
-        if 'transit_camp.db' in names:
-            zf.extract('transit_camp.db', DATA_DIR)
-        if '.keyfile' in names:
-            zf.extract('.keyfile', DATA_DIR)
+    with tempfile.TemporaryDirectory(dir=DATA_DIR) as tmp:
+        with zipfile.ZipFile(backup_path) as zf:
+            if not {'transit_camp.db', '.keyfile'} <= set(zf.namelist()):
+                raise ValueError("This file is not a backup made by this app.")
+            new_db = zf.extract('transit_camp.db', tmp)
+            new_key = zf.extract('.keyfile', tmp)
+        _check_backup(new_db, new_key)
+        try:
+            _swap_in({new_db: DB_PATH, new_key: KEY_FILE})
+        except OSError as e:
+            raise OSError("The data files are in use. Close any other copy of the app "
+                          "and try again. Your current data was not changed.") from e
+    hide_file(KEY_FILE)
+
+
+def _swap_in(files: dict[str, str]):
+    """Replace all targets, or put every original back if any step fails."""
+    if os.path.exists(DB_PATH):
+        # Fold any leftover -wal file into the old database before setting it aside
+        with closing(sqlite3.connect(DB_PATH)) as conn:
+            try:
+                conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+            except sqlite3.DatabaseError:
+                pass  # the current database is damaged; restoring is the cure
+    for extra in ('-wal', '-shm'):
+        if os.path.exists(DB_PATH + extra):
+            os.remove(DB_PATH + extra)
+
+    moved = []
+    try:
+        for new, target in files.items():
+            old = target + '.before_restore'
+            if os.path.exists(target):
+                os.replace(target, old)
+                moved.append((old, target))
+            shutil.move(new, target)
+    except OSError:
+        for old, target in moved:
+            os.replace(old, target)
+        raise
 
 
 def delete_backup(backup_path: str):

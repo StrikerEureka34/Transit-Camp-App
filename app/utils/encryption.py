@@ -4,10 +4,44 @@ Encryption utilities for data-at-rest protection and password hashing.
 import os
 import hashlib
 import secrets
+import sqlite3
+from contextlib import closing
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 
-from app.config import KEY_FILE
+from app.config import DB_PATH, KEY_FILE
+
+
+class KeyFileError(RuntimeError):
+    """The key file is missing or does not belong to this database."""
+
+
+def hide_file(path: str):
+    """Set the Windows 'hidden' attribute."""
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetFileAttributesW(path, 0x02)
+    except Exception:
+        pass
+
+
+def key_matches_database(key_path: str, db_path: str) -> bool:
+    """True if the key opens the newest soldier record (or there are none to open)."""
+    if not os.path.exists(db_path):
+        return True
+    with closing(sqlite3.connect(db_path)) as conn:
+        try:
+            row = conn.execute('SELECT army_no FROM soldiers ORDER BY id DESC LIMIT 1').fetchone()
+        except sqlite3.OperationalError:   # brand-new database, no tables yet
+            return True
+    if row is None:
+        return True
+    try:
+        with open(key_path, 'rb') as f:
+            Fernet(f.read()).decrypt(row[0].encode('utf-8'))
+        return True
+    except (OSError, ValueError, InvalidToken):
+        return False
 
 
 class EncryptionManager:
@@ -28,6 +62,14 @@ class EncryptionManager:
     # ── Key Management ────────────────────────────────────────────────────
 
     def _load_or_create_key(self):
+        # Never make a new key for existing records: they would become unreadable
+        if not key_matches_database(KEY_FILE, DB_PATH):
+            raise KeyFileError(
+                "The encryption key (data\\.keyfile) is missing or belongs to another "
+                "copy of the app, so the soldier records cannot be opened.\n\n"
+                "No data has been changed. Copy .keyfile back into the data folder from "
+                "the original computer, or from inside your latest backup ZIP. "
+                "It is a hidden file.")
         if os.path.exists(KEY_FILE):
             with open(KEY_FILE, 'rb') as f:
                 key = f.read()
@@ -35,12 +77,7 @@ class EncryptionManager:
             key = Fernet.generate_key()
             with open(KEY_FILE, 'wb') as f:
                 f.write(key)
-            # Hide the key file on Windows
-            try:
-                import ctypes
-                ctypes.windll.kernel32.SetFileAttributesW(KEY_FILE, 0x02)
-            except Exception:
-                pass
+            hide_file(KEY_FILE)
         self._fernet = Fernet(key)
 
     # ── Symmetric Encryption ──────────────────────────────────────────────

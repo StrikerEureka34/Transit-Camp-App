@@ -69,7 +69,7 @@ class BackupFrame(ctk.CTkFrame):
         make_label(restore_card, "Restore from Backup", size=FONT_SIZE_LG, bold=True,
                    color=COLORS['accent']).pack(anchor='w', padx=20, pady=(15, 5))
         make_label(restore_card,
-                   "⚠ Restoring will replace all current data. This cannot be undone.",
+                   "⚠ Restoring will replace all current data. You will need to log in again.",
                    size=13, color=COLORS['warning']).pack(anchor='w', padx=20, pady=(0, 10))
 
         restore_btns = ctk.CTkFrame(restore_card, fg_color='transparent')
@@ -150,21 +150,15 @@ class BackupFrame(ctk.CTkFrame):
         )
 
     def _do_restore(self, path: str):
+        from app.database.db_manager import DatabaseManager
+        from app.database.backup import restore_backup
+        DatabaseManager.get_instance().close()   # reopens by itself if the restore fails
         try:
-            from app.database.db_manager import DatabaseManager
-            from app.database.backup import restore_backup
-            db = DatabaseManager.get_instance()
-            db.close()
             restore_backup(path)
-            # Need to reinitialise everything
-            DatabaseManager._instance = None
-            from app.utils.encryption import EncryptionManager
-            EncryptionManager._instance = None
-            MessageBox(self.winfo_toplevel(), "Restore Complete",
-                       "Database restored. Please restart the application.",
-                       msg_type='success')
         except Exception as e:
-            MessageBox(self.winfo_toplevel(), "Restore Error", str(e), msg_type='error')
+            MessageBox(self.winfo_toplevel(), "Restore Failed", str(e), msg_type='error')
+            return
+        self.ctrl.restart_after_restore()
 
     def _restore_listed(self, path: str):
         ConfirmDialog(

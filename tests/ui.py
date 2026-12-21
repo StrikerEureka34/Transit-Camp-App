@@ -1,0 +1,96 @@
+"""Drives the real app window, placed off-screen so it does not get in the way."""
+import os
+import time
+import unittest
+
+import customtkinter as ctk
+
+from tests import config, fresh_app
+from app.ui.components.styled_widgets import MessageBox
+
+
+class UITest(unittest.TestCase):
+    PASSWORD = 'camp-pass-1'
+
+    def setUp(self):
+        self.printed, self.opened = [], []
+        self._startfile = os.startfile
+        os.startfile = lambda path, verb='open': (
+            self.printed if verb == 'print' else self.opened).append(os.path.basename(path))
+        fresh_app()
+        from app.services.soldier_service import SoldierService
+        from app.ui.app_window import AppWindow
+        self.svc = SoldierService()
+        self.app = AppWindow()
+        self.app.geometry('1366x768+-4000+0')
+        self.app.report_callback_exception = self._callback_error
+        self.errors = []
+        self.pump()
+
+    def tearDown(self):
+        os.startfile = self._startfile
+        for job in self.app.tk.splitlist(self.app.tk.call('after', 'info')):
+            self.app.tk.call('after', 'cancel', job)
+        self.app.destroy()
+        self.assertEqual(self.errors, [])
+
+    def _callback_error(self, exc, val, tb):
+        import traceback
+        self.errors.append(''.join(traceback.format_exception(exc, val, tb)))
+
+    def pump(self, seconds=0.15):
+        end = time.time() + seconds
+        while time.time() < end:
+            self.app.update()
+            time.sleep(0.005)
+
+    def login(self, user=config.DEFAULT_ADMIN_USER, password=config.DEFAULT_ADMIN_PASS):
+        frame = self.app.frames['login']
+        for entry, text in ((frame.username_entry, user), (frame.password_entry, password)):
+            entry.delete(0, 'end')
+            entry.insert(0, text)
+        frame._do_login()
+        self.pump()
+
+    def frame(self, name):
+        self.app.show_frame(name)
+        self.pump()
+        return self.app.frames[name]
+
+    @staticmethod
+    def walk(widget):
+        yield widget
+        for child in widget.winfo_children():
+            yield from UITest.walk(child)
+
+    def texts(self, widget):
+        return [w.cget('text') for w in self.walk(widget) if isinstance(w, ctk.CTkLabel)]
+
+    def button(self, widget, text):
+        found = [w for w in self.walk(widget)
+                 if isinstance(w, ctk.CTkButton) and text in w.cget('text')]
+        self.assertTrue(found, f'no button {text!r}')
+        return found[0]
+
+    def click(self, widget, text):
+        self.button(widget, text).invoke()
+        self.pump()
+
+    def popups(self, kind=ctk.CTkToplevel):
+        return [w for w in self.walk(self.app) if isinstance(w, kind)]
+
+    def message(self):
+        """Text of the one open message box, which is then closed."""
+        boxes = self.popups(MessageBox)
+        self.assertEqual(len(boxes), 1, [self.texts(b) for b in boxes])
+        text = ' '.join(self.texts(boxes[0]))
+        boxes[0].destroy()
+        self.pump()
+        return text
+
+    def visible(self, widget, inside):
+        x = widget.winfo_rootx() - inside.winfo_rootx()
+        y = widget.winfo_rooty() - inside.winfo_rooty()
+        return bool(widget.winfo_ismapped() and x >= 0 and y >= 0
+                    and x + widget.winfo_width() <= inside.winfo_width() + 1
+                    and y + widget.winfo_height() <= inside.winfo_height() + 1)

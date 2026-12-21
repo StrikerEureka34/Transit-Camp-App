@@ -18,7 +18,7 @@ from app.ui.search_frame import SearchFrame
 from app.ui.soldier_detail_frame import SoldierDetailFrame
 from app.ui.admin_frame import AdminFrame
 from app.ui.backup_frame import BackupFrame
-from app.ui.components.styled_widgets import make_label, make_button, ConfirmDialog
+from app.ui.components.styled_widgets import make_label, make_button, ConfirmDialog, MessageBox
 
 
 class AppWindow(ctk.CTk):
@@ -220,6 +220,18 @@ class AppWindow(ctk.CTk):
     def _do_logout(self):
         self.auth.logout()
         self._show_login()
+
+    def restart_after_restore(self):
+        """Forget everything loaded from the old database and ask for a new login.
+        No logout is recorded: this user may not exist in the restored database."""
+        from app.database.db_manager import DatabaseManager
+        from app.utils.encryption import EncryptionManager
+        DatabaseManager._instance = EncryptionManager._instance = None
+        self.auth = AuthService()
+        self._show_login()
+        MessageBox(self, "Restore Complete",
+                   "The backup has been restored.\nPlease log in with a user from that backup.",
+                   msg_type='success')
 
     # ══════════════════════════════════════════════════════════════════════
     #  HELPERS

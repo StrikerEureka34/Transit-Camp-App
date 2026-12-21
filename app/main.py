@@ -18,8 +18,14 @@ ctk.set_default_color_theme("green")
 
 def main():
     from app.ui.app_window import AppWindow
+    from app.utils.encryption import KeyFileError
 
-    app = AppWindow()
+    try:
+        app = AppWindow()
+    except KeyFileError as e:
+        from tkinter import messagebox
+        messagebox.showerror("Cannot open the records", str(e))
+        sys.exit(1)
 
     # Centre window on screen
     app.update_idletasks()
