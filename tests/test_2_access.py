@@ -3,7 +3,7 @@ import unittest
 
 import customtkinter as ctk
 
-from tests import config, fresh_app, soldier
+from tests import config, fresh_app
 from tests.ui import UITest
 
 

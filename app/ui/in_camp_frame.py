@@ -6,8 +6,10 @@ import re
 import customtkinter as ctk
 
 from app.config import COLORS
+from app.services.report_service import in_camp_pages
 from app.services.soldier_service import SoldierService, bed_key
 from app.ui.components.styled_widgets import Table, make_button, make_entry, make_label, make_title
+from app.ui.report_frame import open_pdf
 from app.utils.helpers import short_date
 
 
@@ -63,6 +65,8 @@ class InCampFrame(ctk.CTkFrame):
         self.table = Table(self, [("Bed", 9), ("Rank", 7), ("Name", 26), ("Unit", 16), ("Arrived", 14),
                                   ("Days", 6), ("Expected to leave", 16)],
                            bold=2, buttons_width=100, empty="Nobody is in camp.")
+        make_button(self, "Print this list", lambda: open_pdf(self.ctrl, in_camp_pages(), "In camp"),
+                    width=140).pack(side='bottom', anchor='w', pady=(12, 0))
         self.table.pack(fill='both', expand=True, pady=(8, 0))
 
     def _on_key(self, event):

@@ -16,6 +16,7 @@ from app.ui.components.styled_widgets import MessageBox, make_label
 from app.ui.in_camp_frame import InCampFrame
 from app.ui.login_frame import LoginFrame, NewPasswordFrame
 from app.ui.register_frame import RegisterFrame
+from app.ui.report_frame import ReportFrame
 from app.ui.search_frame import SearchFrame
 from app.ui.soldier_detail_frame import SoldierDetailFrame
 
@@ -97,7 +98,7 @@ class AppWindow(ctk.CTk):
         self._content.pack(fill='both', expand=True, padx=28, pady=18)
 
         screens = [('home', "In camp", InCampFrame), ('register', "Register", RegisterFrame),
-                   ('search', "Search", SearchFrame)]
+                   ('search', "Search", SearchFrame), ('report', "Daily report", ReportFrame)]
         if self.auth.is_admin:
             screens += [('admin', "Admin", AdminFrame), ('backup', "Backup", BackupFrame)]
         for name, title, frame in screens:

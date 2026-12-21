@@ -1,5 +1,5 @@
 """
-Central database manager – singleton, thread-safe, with field-level encryption.
+Central database manager: singleton, thread-safe, with field-level encryption.
 """
 import sqlite3
 import threading
