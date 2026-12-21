@@ -7,7 +7,7 @@ import customtkinter as ctk
 
 from app.config import COLORS, FONT_FAMILY
 from app.services.report_service import report_pages, save_pdf
-from app.ui.components.styled_widgets import DateBox, MessageBox, ScrollPage, make_button, make_label, make_title
+from app.ui.components.styled_widgets import DateBox, MessageBox, Pager, ScrollPage, make_button, make_label, make_title
 from app.utils.helpers import open_file_external, parse_date
 from app.utils.validators import normalise_date
 
@@ -24,7 +24,7 @@ class ReportFrame(ctk.CTkFrame):
     def __init__(self, parent, app_controller):
         super().__init__(parent, fg_color='transparent')
         self.ctrl = app_controller
-        self.pages = []
+        self.pages, self.showing = [], None
         make_title(self, "Daily report").pack(anchor='w')
         row = ctk.CTkFrame(self, fg_color='transparent')
         row.pack(fill='x', pady=(8, 0))
@@ -45,6 +45,7 @@ class ReportFrame(ctk.CTkFrame):
         self.problem.pack(anchor='w')
         self.paper = ScrollPage(self)
         self.paper.pack(fill='both', expand=True)
+        self.pager = Pager(self, self._show_page, side='bottom', anchor='w', pady=(10, 0), before=self.paper._parent_frame)
 
     def refresh(self):
         self.date.set(date.today().strftime('%d-%m-%Y'))
@@ -64,11 +65,17 @@ class ReportFrame(ctk.CTkFrame):
             return
         self.problem.configure(text="")
         self.day, self.pages = day, report_pages(day, detailed='Detailed' in self.kind.get())
+        if self.showing != (day, self.kind.get()):
+            self.showing, self.pager.page = (day, self.kind.get()), 0
+        self._show_page()
+
+    def _show_page(self):
+        self.pager.set_pages(len(self.pages))
+        page = self.pages[self.pager.page]
         for w in self.paper.winfo_children():
             w.destroy()
-        for page in self.pages:
-            size = (880, 880 * page.height // page.width)
-            ctk.CTkLabel(self.paper, text="", image=ctk.CTkImage(page, size=size)).pack(pady=(0, 16))
+        size = (880, 880 * page.height // page.width)
+        ctk.CTkLabel(self.paper, text="", image=ctk.CTkImage(page, size=size)).pack()
         self.paper._parent_canvas.yview_moveto(0)
 
     def _open(self):

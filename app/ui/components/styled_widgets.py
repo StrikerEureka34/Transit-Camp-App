@@ -111,6 +111,33 @@ class ScrollPage(ctk.CTkScrollableFrame):
 
 # ── Table ─────────────────────────────────────────────────────────────────────
 
+class Pager(ctk.CTkFrame):
+    """'Page 2 of 6' with a button each way. Only there when there is more than one page."""
+
+    def __init__(self, parent, on_turn, **place):
+        super().__init__(parent, fg_color='transparent')
+        self.page, self.on_turn, self.place_at = 0, on_turn, place
+        self.back = make_button(self, "Previous page", lambda: self._turn(-1), width=130, height=32)
+        self.label = make_label(self, "", color=COLORS['quiet'])
+        self.next = make_button(self, "Next page", lambda: self._turn(1), width=130, height=32)
+        for w in (self.back, self.label, self.next):
+            w.pack(side='left', padx=(0, 14))
+
+    def set_pages(self, pages: int):
+        self.page = max(0, min(self.page, pages - 1))
+        self.label.configure(text=f"Page {self.page + 1} of {pages}")
+        self.back.configure(state='normal' if self.page else 'disabled')
+        self.next.configure(state='normal' if self.page < pages - 1 else 'disabled')
+        if pages > 1:
+            self.pack(**self.place_at)
+        else:
+            self.pack_forget()
+
+    def _turn(self, step):
+        self.page += step
+        self.on_turn()
+
+
 class Table(ctk.CTkFrame):
     """Ruled list, like a page of a register.
 
@@ -118,7 +145,9 @@ class Table(ctk.CTkFrame):
       cells    text, or (text, color) to make it stand out
       open     optional, called when the row is clicked
       buttons  optional [(text, command)]
+    Long lists are split into pages: Windows cannot draw a list of 700 rows in one piece.
     """
+    PAGE = 50
 
     def __init__(self, parent, columns, bold=None, buttons_width=0, empty="Nothing here yet."):
         super().__init__(parent, fg_color=COLORS['paper'], corner_radius=0,
@@ -133,10 +162,17 @@ class Table(ctk.CTkFrame):
         self._body = ScrollPage(self, fg_color=COLORS['paper'], height=100)
         self._body.pack(fill='both', expand=True, padx=2, pady=(0, 2))
         self._body.bind('<Configure>', self._resized, add='+')
+        # Before the list, so a short window shortens the list and not the buttons
+        self.pager = Pager(self, self._turn, side='bottom', anchor='w', padx=18, pady=8, before=self._body._parent_frame)
 
     def show(self, rows: list[dict]):
+        """Stays on the page it was on, or the last one if the list became shorter."""
         self.rows = rows
         self._draw_rows()
+
+    def _turn(self):
+        self._draw_rows()
+        self._body._parent_canvas.yview_moveto(0)
 
     def _set_appearance_mode(self, mode_string):
         super()._set_appearance_mode(mode_string)     # indoor / outdoor view changed
@@ -194,7 +230,9 @@ class Table(ctk.CTkFrame):
         if not self.rows:
             tkinter.Label(self._body, text=self.empty, font=fonts[16, 'normal'], fg=pick(COLORS['quiet']),
                           bg=paper).pack(anchor='w', padx=pad, pady=pad)
-        for data in self.rows:
+        self.pager.set_pages(-(-len(self.rows) // self.PAGE))
+        first = self.pager.page * self.PAGE
+        for data in self.rows[first:first + self.PAGE]:
             row = tkinter.Frame(self._body, bg=paper, height=round(44 * scale))
             row.pack(fill='x')
             row.pack_propagate(False)

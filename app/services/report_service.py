@@ -3,6 +3,7 @@ Printable pages: the daily report and the list of who is in camp.
 """
 import os
 from datetime import date, datetime
+from functools import cache
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -37,6 +38,7 @@ def daily_report(day: date) -> dict:
 
 # ── Drawing ───────────────────────────────────────────────────────────────────
 
+@cache
 def _font(size, bold=False):
     for name in (('segoeuib.ttf', 'arialbd.ttf') if bold else ('segoeui.ttf', 'arial.ttf')):
         try:
@@ -77,8 +79,8 @@ class _Pages:
 
     def table(self, heading, columns, rows, empty, size=22, bold_last=False):
         """columns: [(title, share of the width)]"""
-        def titles():
-            self.text(MARGIN, heading, 24, bold=True)
+        def titles(more=''):
+            self.text(MARGIN, heading + more, 24, bold=True)
             self.y += 40
             if rows:
                 for x, (title, _), room in zip(starts, columns, widths):
@@ -99,7 +101,7 @@ class _Pages:
         for n, row in enumerate(rows, 1):
             if self.y > HEIGHT - MARGIN - 40:
                 self._new_page()
-                titles()
+                titles(', continued')
             for x, cell, room in zip(starts, row, widths):
                 self.text(x, cell, size, bold=bold_last and n == len(rows), room=room)
             self.y += size + 12

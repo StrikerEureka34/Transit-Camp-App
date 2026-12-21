@@ -1,0 +1,157 @@
+"""Hundreds of people: long lists and long reports are split into pages and lose nobody."""
+import re
+import unittest
+from datetime import date, timedelta
+from unittest.mock import patch
+
+from tests import fresh_app
+from tests.ui import UITest
+from app.services import report_service as rs
+
+TODAY = date.today()
+
+
+def on(offset):
+    return (TODAY + timedelta(days=offset)).strftime('%d-%m-%Y')
+
+
+def fill(svc, count, start=0, **visit):
+    for i in range(start, start + count):
+        svc.db.create_soldier({'army_no': f'{1000 + i}A', 'rank': 'Sep', 'name': f'Person {i:03}'},
+                              {'reporting_date': on(-1), 'reporting_time': '08:00', **visit})
+
+
+class PrintedPages(unittest.TestCase):
+    def setUp(self):
+        _, self.svc = fresh_app()
+
+    def test_every_row_is_printed_once_and_above_the_footer(self):
+        for size in (22, 26, 30):
+            for count in range(0, 90):
+                printed = []        # (page, y, text)
+
+                def text(page, x, text, *a, **k):
+                    printed.append((len(page.images), page.y, str(text)))
+                with patch.object(rs._Pages, 'text', text):
+                    p = rs._Pages("Title", "")
+                    p.table("First", [("", 1)], [(f'a{n}',) for n in range(count)], "Nobody", size=size)
+                    p.table("Second", [("", 1)], [('b',)], "Nobody", size=size)
+                rows = [t for _, _, t in printed if re.fullmatch(r'a\d+|b', t)]
+                self.assertEqual(rows, [f'a{n}' for n in range(count)] + ['b'], (size, count))
+                self.assertLess(max(y for _, y, _ in printed) + size * 1.4, rs.HEIGHT - 60, (size, count))
+                self.assertEqual({n for n, _, t in printed if t in rows or t == 'Nobody'},
+                                 set(range(1, len(p.images) + 1)), 'a page with a heading and nothing under it')
+
+    def test_overview_is_one_page_with_a_full_camp_and_many_buildings(self):
+        for n in range(6):
+            self.assertTrue(self.svc.save_building(f'Block {n}', '999', 'Anyone')[0])
+        fill(self.svc, 150, expected_date=on(-1))
+        self.assertEqual(len(rs.report_pages(TODAY)), 1)
+
+    def test_detailed_report_and_camp_list_name_everyone(self):
+        fill(self.svc, 130, bed_no='Barrack A-1')
+        for make in (lambda: rs.report_pages(TODAY, detailed=True), rs.in_camp_pages):
+            written = []
+            with patch.object(rs._Pages, 'text', lambda self, x, text, *a, **k: written.append(str(text))):
+                self.assertGreater(len(make()), 3)
+            self.assertEqual(sorted(t for t in written if t.startswith('Person')), [f'Person {i:03}' for i in range(130)])
+
+
+class LongLists(UITest):
+    def names(self, table):
+        return [t for t in self.texts(table) if t.startswith('Person')]
+
+    def test_no_page_buttons_until_they_are_needed(self):
+        fill(self.svc, 50)
+        self.login()
+        table = self.app.frames['home'].table
+        self.assertEqual(len(self.names(table)), 50)
+        self.assertFalse(table.pager.winfo_ismapped())
+        fill(self.svc, 1, start=50)
+        self.app.refresh()
+        self.pump()
+        self.assertTrue(table.pager.winfo_ismapped())
+        self.click(table, 'Next page')
+        self.assertEqual(self.names(table), ['Person 050'])
+        self.click(table, 'Next page')                      # already the last one
+        self.assertEqual(self.names(table), ['Person 050'])
+        self.click(table, 'Mark left')                      # nobody left on page 2
+        self.assertEqual(len(self.names(table)), 50)
+        self.assertFalse(table.pager.winfo_ismapped())
+        self.click(self.app, 'Undo')
+        self.assertTrue(table.pager.winfo_ismapped())
+
+    def test_everyone_can_be_reached_and_marking_left_keeps_the_page(self):
+        fill(self.svc, 120)
+        self.login()
+        table = self.app.frames['home'].table
+        seen = self.names(table)
+        self.click(table, 'Next page')
+        self.click(table, 'Mark left')
+        self.assertIn('Page 2 of 3', self.texts(table))
+        self.click(self.app, 'Undo')
+        self.assertIn('Page 2 of 3', self.texts(table))
+        seen += self.names(table)
+        self.click(table, 'Next page')
+        seen += self.names(table)
+        self.assertEqual(sorted(seen), [f'Person {i:03}' for i in range(120)])
+
+    def test_new_search_starts_on_page_one(self):
+        fill(self.svc, 120)
+        self.login()
+        search = self.frame('search')
+        self.click(search.table, 'Next page')
+        self.frame('home')
+        self.frame('search')
+        self.assertIn('Page 2 of 3', self.texts(search.table))      # same search, same place
+        search.search('Person 0')
+        search.refresh()
+        self.pump()
+        self.assertIn('Page 1 of 2', self.texts(search.table))
+        self.assertIn('100 found.', self.texts(search))
+        search.search('nobody at all')
+        search.refresh()
+        self.pump()
+        self.assertIn('Nobody found.', self.texts(search.table))
+        self.assertFalse(search.table.pager.winfo_ismapped())
+
+    def test_report_preview_turns_pages_and_saves_them_all(self):
+        fill(self.svc, 120)
+        self.login()
+        report = self.frame('report')
+        self.assertFalse(report.pager.winfo_ismapped())
+        report.kind.set('  Detailed  ')
+        report._show()
+        self.pump()
+        total = len(report.pages)
+        self.assertGreater(total, 2)
+        for n in range(2, total + 1):
+            self.click(report.pager, 'Next page')
+            self.assertIn(f'Page {n} of {total}', self.texts(report.pager))
+        self.click(report, 'Open to print')
+        self.assertIn(f'Page {total} of {total}', self.texts(report.pager))
+        with open(rs.save_pdf(report.pages, 'Check'), 'rb') as f:
+            self.assertIn(b'/Count %d' % total, f.read())
+        self.click(report, '<')                             # another day starts at its first page
+        self.assertEqual(report.pager.page, 0)
+
+    def test_page_buttons_fit_in_a_small_window(self):
+        for n in range(12):
+            self.svc.save_building(f'Block {n}', '999', 'Anyone')
+        fill(self.svc, 120)
+        self.app.geometry('1024x700')
+        self.login()
+        self.app.notify("Something happened.")
+        for name in ('home', 'search'):
+            table = self.frame(name).table
+            self.assertTrue(self.visible(table.pager, self.app), name)
+            self.assertGreater(table._body._parent_canvas.winfo_height(), 100, name)
+        report = self.frame('report')
+        report.kind.set('  Detailed  ')
+        report._show()
+        self.pump()
+        self.assertTrue(self.visible(report.pager, self.app))
+
+
+if __name__ == '__main__':
+    unittest.main()

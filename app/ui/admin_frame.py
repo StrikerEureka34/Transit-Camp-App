@@ -151,7 +151,7 @@ class AdminFrame(ctk.CTkFrame):
         } for u in self.ctrl.auth.get_all_users()])
         self.activity.show([{'cells': [log['timestamp'], log['username'] or '',
                                        log['action'].replace('_', ' ').capitalize(), log['details'] or '']}
-                            for log in DatabaseManager.get_instance().get_audit_logs(100)])
+                            for log in DatabaseManager.get_instance().get_audit_logs(1000)])
         self.buildings.show([{
             'cells': [b['name'], b['used_by'], b['beds'], len(b['free'])],
             'buttons': [("Remove", lambda b=b: self._remove_building(b)), ("Edit", lambda b=b: self._edit_building(b)),

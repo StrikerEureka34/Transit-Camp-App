@@ -10,8 +10,6 @@ from app.services.soldier_service import SoldierService
 from app.ui.components.styled_widgets import MessageBox, Table, make_button, make_entry, make_label, make_title
 from app.utils.helpers import open_file_external
 
-SHOWN = 100
-
 
 class SearchFrame(ctk.CTkFrame):
     def __init__(self, parent, app_controller):
@@ -47,17 +45,18 @@ class SearchFrame(ctk.CTkFrame):
 
     def refresh(self):
         self._job = None
+        if self.box.get() != self._searched:
+            self.table.pager.page = 0
         self._searched = self.box.get()
         svc = SoldierService()
         self.results = svc.search(self._searched)
         now = svc.whereabouts()
-        n = len(self.results)
-        self.found.configure(text=f"{n} found." + (f" Showing the newest {SHOWN}." if n > SHOWN else ""))
+        self.found.configure(text=f"{len(self.results)} found.")
         self.table.show([{
             'cells': [s['army_no'], s['rank'], s['name'], s['fmn'] or '', now.get(s['id'], '')],
             'open': (show := lambda sid=s['system_id']: self.ctrl.show_soldier_detail(sid)),
             'buttons': [("Open", show)],
-        } for s in self.results[:SHOWN]])
+        } for s in self.results])
         self.box.focus_set()
 
     def export(self):

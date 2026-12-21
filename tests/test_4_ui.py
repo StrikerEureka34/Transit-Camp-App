@@ -178,4 +178,4 @@ class EverydayUse(UITest):
         self.app._switch_to('home')
         self.app.update()
         self.assertLess(time.process_time() - start, 3)
-        self.assertEqual(self.texts(self.home).count('Many Men'), 100)
+        self.assertEqual(self.texts(self.home).count('Many Men'), 49)       # the first page also has bed 1
