@@ -20,7 +20,7 @@ from app.ui.admin_frame import AdminFrame
 from app.ui.arrival_frame import ArrivalFrame
 from app.ui.backup_frame import BackupFrame
 from app.ui.components.forms import EditVisit
-from app.ui.components.styled_widgets import MessageBox, make_label
+from app.ui.components.styled_widgets import MessageBox, make_button, make_label
 from app.ui.in_camp_frame import InCampFrame
 from app.ui.login_frame import LoginFrame, NewPasswordFrame
 from app.ui.register_frame import RegisterFrame
@@ -47,6 +47,7 @@ class AppWindow(ctk.CTk):
         self._nav_history: list[str] = []
         self._nav_buttons: dict[str, ctk.CTkButton] = {}
         self._notice = self._notice_job = self._daily_job = None
+        self.bind('<F1>', lambda e: self.open_guide())
         self._show_login()
 
     # ── Login ─────────────────────────────────────────────────────────────
@@ -170,7 +171,7 @@ class AppWindow(ctk.CTk):
         cover.update()
         return cover
 
-    def _open_guide(self):
+    def open_guide(self):
         try:
             open_file_external(config.GUIDE_FILE)
         except OSError:
@@ -186,11 +187,10 @@ class AppWindow(ctk.CTk):
         bar.pack(fill='x')
         bar.pack_propagate(False)
         make_label(bar, "Transit Camp", size=20, heading=True, color=COLORS['bar_text']).pack(side='left', padx=(28, 26))
-        self._bar_button(bar, "Log out", self._logout).pack(side='right', padx=(0, 18))
+        make_button(bar, "Help", self.open_guide, width=76, height=34).pack(side='right', padx=(6, 28))
+        self._bar_button(bar, "Log out", self._logout).pack(side='right')
         make_label(bar, self.auth.username, size=14, color=COLORS['bar_text']).pack(side='right', padx=(0, 6))
 
-        self._bar_button(bar, "Help", self._open_guide).pack(side='right')
-        self.bind('<F1>', lambda e: self._open_guide())
         self._view_button = self._bar_button(bar, self._other_view(), self._switch_view)
         self._view_button.pack(side='right')
 

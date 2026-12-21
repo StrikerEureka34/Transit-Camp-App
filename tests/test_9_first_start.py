@@ -101,9 +101,10 @@ class ArrivalTime(UITest):
 
 class Views(UITest):
     def test_help_opens_the_guide_or_says_where_it_should_be(self):
+        self.click(self.app, 'Help')            # before logging in
         self.login()
         self.click(self.app, 'Help')
-        self.assertEqual(self.opened, ['User guide.pdf'])
+        self.assertEqual(self.opened, ['User guide.pdf'] * 2)
         self.assertTrue(os.path.isfile(config.GUIDE_FILE))
         with patch.object(app_window, 'open_file_external', side_effect=FileNotFoundError):
             self.click(self.app, 'Help')

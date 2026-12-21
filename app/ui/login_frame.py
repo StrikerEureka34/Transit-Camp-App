@@ -12,6 +12,7 @@ class _CentredForm(ctk.CTkFrame):
 
     def __init__(self, parent, title, about, boxes, button, command):
         super().__init__(parent, fg_color=COLORS['page'], corner_radius=0)
+        make_button(self, "Help", parent.open_guide, width=76, height=34).place(relx=1, x=-28, y=10, anchor='ne')
         form = ctk.CTkFrame(self, fg_color='transparent')
         form.place(relx=0.5, rely=0.45, anchor='center')
         make_title(form, title).pack(anchor='w')
