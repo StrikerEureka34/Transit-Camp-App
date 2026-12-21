@@ -26,7 +26,6 @@ class SoldierDetailFrame(ctk.CTkFrame):
         self._edit_mode = False
         self._master_entries: dict = {}
         self._visit_entries: dict = {}
-        self._back_to: str | None = None   # dynamic back-navigation target
         self._build_ui()
 
     # ══════════════════════════════════════════════════════════════════════
@@ -39,7 +38,7 @@ class SoldierDetailFrame(ctk.CTkFrame):
         header.pack(fill='x')
         header.pack_propagate(False)
 
-        make_button(header, "← Back", command=self._go_back,
+        make_button(header, "← Back", command=self.ctrl.go_back,
                     width=100, height=36, color='#555555',
                     font_size=13).pack(side='left', padx=15, pady=14)
 
@@ -64,17 +63,6 @@ class SoldierDetailFrame(ctk.CTkFrame):
     # ══════════════════════════════════════════════════════════════════════
     #  DATA LOADING
     # ══════════════════════════════════════════════════════════════════════
-
-    def set_back_target(self, target: str | None):
-        """Set where the Back button should navigate to."""
-        self._back_to = target
-
-    def _go_back(self):
-        """Navigate back – use explicit target or fall back to history."""
-        if self._back_to:
-            self.ctrl.show_frame(self._back_to)
-        else:
-            self.ctrl.go_back()
 
     def load_soldier(self, system_id: str):
         """Load soldier by system_id and render all sections."""

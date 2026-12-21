@@ -159,7 +159,7 @@ class ScanFrame(ctk.CTkFrame):
         sid = soldier['system_id']
 
         make_button(self.action_frame, "🔍 View Details",
-                    command=lambda: self.ctrl.show_soldier_detail(sid, back_to='scan'),
+                    command=lambda: self.ctrl.show_soldier_detail(sid),
                     width=260, color=COLORS['info']).pack(pady=(4, 2))
 
         make_button(self.action_frame, "🖨  Print Code",

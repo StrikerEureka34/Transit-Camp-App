@@ -200,15 +200,10 @@ class AppWindow(ctk.CTk):
                 btn.configure(fg_color='transparent',
                               text_color=COLORS['text_primary'])
 
-    def show_soldier_detail(self, system_id: str, back_to: str | None = None):
-        """Navigate to soldier detail view.
-        *back_to* overrides where the Back button goes (e.g. 'scan').
-        """
-        detail_frame: SoldierDetailFrame = self.frames.get('detail')
-        if detail_frame:
-            detail_frame.set_back_target(back_to)
-            detail_frame.load_soldier(system_id)
-            self.show_frame('detail')
+    def show_soldier_detail(self, system_id: str):
+        """Open a soldier's page. Back returns to wherever this was opened from."""
+        self.frames['detail'].load_soldier(system_id)
+        self.show_frame('detail')
 
     # ══════════════════════════════════════════════════════════════════════
     #  LOGOUT

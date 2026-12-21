@@ -264,7 +264,10 @@ class RegisterFrame(ctk.CTkFrame):
                     widget.insert(0, get_time_str())
 
     def refresh(self):
-        """Called when navigating to this frame."""
+        """Called when navigating to this frame. A half-filled form is left alone."""
+        if any(self.entries[key].get() for key in
+               ('army_no', 'name', 'fmn', 'identity_card_no', 'mobile_no', 'despatch_date', 'bed_no', 'remark')):
+            return
         for key in ('reporting_date', 'reporting_time'):
             widget = self.entries.get(key)
             if widget and hasattr(widget, 'delete') and hasattr(widget, 'insert'):

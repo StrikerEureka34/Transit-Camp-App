@@ -2,6 +2,7 @@
 Re-usable styled widget helpers for the military-themed UI.
 """
 import calendar as _cal
+import tkinter
 from datetime import datetime
 
 import customtkinter as ctk
@@ -126,6 +127,7 @@ class ModalDialog(ctk.CTkToplevel):
     def __init__(self, parent, title: str):
         super().__init__(parent)
         self._under = self.grab_current()
+        self._focus_after = parent.winfo_toplevel().focus_lastfor()
         self.title(title)
         self.configure(fg_color=COLORS['bg_primary'])
         self.transient(parent.winfo_toplevel())
@@ -145,6 +147,15 @@ class ModalDialog(ctk.CTkToplevel):
         super().destroy()
         if isinstance(self._under, ModalDialog) and self._under.winfo_exists():
             self._under.grab_set()
+        if self._focus_after is not None and self._focus_after.winfo_exists():
+            self._focus_after.focus_set()   # e.g. the scan box, ready for the next scan
+
+    def _fit(self):
+        """Size to the content, so buttons are never cut off; Escape closes."""
+        self.resizable(False, False)
+        self.update_idletasks()
+        tkinter.Toplevel.geometry(self, '')
+        self.focus_set()
 
 
 # ── Confirmation Dialog ──────────────────────────────────────────────────────
@@ -154,21 +165,21 @@ class ConfirmDialog(ModalDialog):
     def __init__(self, parent, title="Confirm", message="Are you sure?",
                  on_confirm=None, on_cancel=None):
         super().__init__(parent, title)
-        self.geometry("400x200")
-        self.resizable(False, False)
 
         self._on_confirm = on_confirm
         self._on_cancel = on_cancel
 
-        make_label(self, message, size=FONT_SIZE_MD).pack(pady=(30, 20), padx=20)
+        make_label(self, message, size=FONT_SIZE_MD, wraplength=400).pack(pady=(30, 20), padx=40)
 
         btn_frame = ctk.CTkFrame(self, fg_color='transparent')
-        btn_frame.pack(pady=10)
+        btn_frame.pack(pady=(10, 20))
 
         make_button(btn_frame, "Yes", command=self._yes,
                     width=120, color=COLORS['success']).pack(side='left', padx=10)
         make_button(btn_frame, "No", command=self._no,
                     width=120, color=COLORS['error']).pack(side='left', padx=10)
+        self.bind('<Escape>', lambda e: self._no())
+        self._fit()
 
 
     def _yes(self):
@@ -188,8 +199,6 @@ class MessageBox(ModalDialog):
     """Simple message display dialog."""
     def __init__(self, parent, title="Info", message="", msg_type="info"):
         super().__init__(parent, title)
-        self.geometry("450x200")
-        self.resizable(False, False)
 
         color_map = {
             'info': COLORS['info'],
@@ -204,9 +213,12 @@ class MessageBox(ModalDialog):
         bar.pack(fill='x')
 
         make_label(self, title, size=18, bold=True, color=accent).pack(pady=(15, 5))
-        make_label(self, message, size=FONT_SIZE_MD, wraplength=400).pack(pady=5, padx=20)
+        make_label(self, message, size=FONT_SIZE_MD, wraplength=400).pack(pady=5, padx=40)
         make_button(self, "OK", command=self.destroy, width=100,
-                    color=accent).pack(pady=(15, 10))
+                    color=accent).pack(pady=(15, 20))
+        for key in ('<Return>', '<Escape>'):
+            self.bind(key, lambda e: self.destroy())
+        self._fit()
 
 
 

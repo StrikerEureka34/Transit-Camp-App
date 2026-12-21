@@ -16,6 +16,7 @@ class SearchFrame(ctk.CTkFrame):
         super().__init__(parent, fg_color=COLORS['bg_primary'])
         self.ctrl = app_controller
         self._results: list[dict] | None = None   # None until the first search
+        self._query = None
         self._build_ui()
 
     def _build_ui(self):
@@ -33,26 +34,28 @@ class SearchFrame(ctk.CTkFrame):
         bar_inner = ctk.CTkFrame(search_bar, fg_color='transparent')
         bar_inner.pack(fill='x', padx=15, pady=15)
 
-        make_label(bar_inner, "Search:", size=14, bold=True).pack(side='left', padx=(0, 8))
+        # Two rows, so every button fits in the smallest window
+        find, actions = (ctk.CTkFrame(bar_inner, fg_color='transparent') for _ in range(2))
+        find.pack(fill='x')
+        actions.pack(fill='x', pady=(10, 0))
 
-        self.search_entry = make_entry(bar_inner, placeholder="Enter search term...",
-                                       width=350)
-        self.search_entry.pack(side='left', padx=(0, 10))
+        make_label(find, "Search:", size=14, bold=True).pack(side='left', padx=(0, 8))
+        make_button(find, "🔍 Search", command=self._do_search,
+                    width=130, color=COLORS['info']).pack(side='right', padx=(10, 0))
+        self.field_var = ctk.StringVar(value='all')
+        make_option_menu(find,
+                         ['all', 'army_no', 'name', 'system_id', 'rank', 'fmn'],
+                         variable=self.field_var, width=150).pack(side='right')
+        make_label(find, "Field:", size=14, bold=True).pack(side='right', padx=(10, 5))
+        self.search_entry = make_entry(find, placeholder="Enter search term...")
+        self.search_entry.pack(side='left', fill='x', expand=True)
         self.search_entry.bind('<Return>', lambda e: self._do_search())
 
-        make_label(bar_inner, "Field:", size=14, bold=True).pack(side='left', padx=(10, 5))
-        self.field_var = ctk.StringVar(value='all')
-        make_option_menu(bar_inner,
-                         ['all', 'army_no', 'name', 'system_id', 'rank', 'fmn'],
-                         variable=self.field_var, width=150).pack(side='left', padx=(0, 10))
-
-        make_button(bar_inner, "🔍 Search", command=self._do_search,
-                    width=130, color=COLORS['info']).pack(side='left', padx=5)
-        make_button(bar_inner, "📋 Show All", command=self._show_all,
-                    width=130, color=COLORS['btn_primary']).pack(side='left', padx=5)
+        make_button(actions, "📋 Show All", command=self._show_all,
+                    width=130, color=COLORS['btn_primary']).pack(side='left', padx=(0, 10))
         if self.ctrl.auth.is_admin:
-            make_button(bar_inner, "📦 Export ZIP", command=self._export_zip,
-                        width=130, color=COLORS['accent']).pack(side='left', padx=5)
+            make_button(actions, "📦 Export ZIP", command=self._export_zip,
+                        width=130, color=COLORS['accent']).pack(side='left')
 
         # Results info
         self.info_label = make_label(self, "Enter a search term or click 'Show All'.",
@@ -65,8 +68,8 @@ class SearchFrame(ctk.CTkFrame):
         table_frame.pack(fill='both', expand=True, padx=20, pady=(0, 15))
 
         # Table header
-        cols = ['#', 'System ID', 'Army No', 'Rank', 'Name', 'Fmn', 'Mobile', 'Visits', '']
-        col_widths = [40, 155, 120, 70, 150, 120, 120, 60, 80]
+        cols = ['#', 'System ID', 'Army No', 'Rank', 'Name', 'Fmn', 'Mobile', 'Visits']
+        col_widths = [30, 125, 95, 50, 125, 75, 100, 40]
 
         th = ctk.CTkFrame(table_frame, fg_color=COLORS['table_header'], height=40, corner_radius=0)
         th.pack(fill='x')
@@ -74,7 +77,7 @@ class SearchFrame(ctk.CTkFrame):
         for i, (col, w) in enumerate(zip(cols, col_widths)):
             lbl = ctk.CTkLabel(th, text=col, width=w,
                                font=ctk.CTkFont(family=FONT_FAMILY, size=12, weight='bold'),
-                               text_color=COLORS['accent'])
+                               text_color=COLORS['accent'], anchor='w')
             lbl.pack(side='left', padx=2)
 
         self.col_widths = col_widths
@@ -91,16 +94,13 @@ class SearchFrame(ctk.CTkFrame):
         if not query:
             self.info_label.configure(text="Please enter a search term.")
             return
-        svc = SoldierService()
-        field = self.field_var.get()
-        self._results = svc.search(query, field)
-        self._render_results()
+        self._query = lambda field=self.field_var.get(): SoldierService().search(query, field)
+        self.refresh()
 
     def _show_all(self):
         from app.services.soldier_service import SoldierService
-        svc = SoldierService()
-        self._results = svc.get_all()
-        self._render_results()
+        self._query = SoldierService().get_all
+        self.refresh()
 
     def _render_results(self):
         # Clear existing
@@ -132,27 +132,30 @@ class SearchFrame(ctk.CTkFrame):
                 str(len(visits)),
             ]
 
+            # View button first, so it keeps its place when the window is narrow
+            sid = s.get('system_id', '')
+            ctk.CTkButton(
+                row, text="View", width=60, height=30,
+                font=ctk.CTkFont(size=11, weight='bold'),
+                fg_color=COLORS['info'], hover_color=COLORS['btn_hover'],
+                corner_radius=6,
+                command=lambda _sid=sid: self.ctrl.show_soldier_detail(_sid),
+            ).pack(side='right', padx=2)
+
             for i, (val, w) in enumerate(zip(values, self.col_widths)):
+                if len(val) > w // 7:                # full text is on the soldier's page
+                    val = val[:w // 7 - 1] + '…'
                 lbl = ctk.CTkLabel(row, text=val, width=w,
                                    font=ctk.CTkFont(family=FONT_FAMILY, size=12),
                                    text_color=COLORS['text_primary'],
                                    anchor='w')
                 lbl.pack(side='left', padx=2)
 
-            # View button
-            sid = s.get('system_id', '')
-            btn = ctk.CTkButton(
-                row, text="View", width=self.col_widths[-1], height=30,
-                font=ctk.CTkFont(size=11, weight='bold'),
-                fg_color=COLORS['info'], hover_color=COLORS['btn_hover'],
-                corner_radius=6,
-                command=lambda _sid=sid: self.ctrl.show_soldier_detail(_sid),
-            )
-            btn.pack(side='left', padx=2)
-
     def refresh(self):
-        """Called when frame is shown."""
-        pass
+        """Run the last search again, so edits made elsewhere show up."""
+        if self._query:
+            self._results = self._query()
+            self._render_results()
 
     # ── Export ───────────────────────────────────────────────────────────────
 
