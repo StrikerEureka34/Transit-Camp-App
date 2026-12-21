@@ -2,10 +2,13 @@
 Main window: menu along the top, one screen below it, and a message strip.
 """
 import re
+import sqlite3
+from datetime import date
 
 import customtkinter as ctk
 
 from app.config import APP_NAME, COLORS, FONT_FAMILY, MIN_HEIGHT, MIN_WIDTH, WINDOW_HEIGHT, WINDOW_WIDTH
+from app.database import backup
 from app.services.auth_service import AuthService
 from app.services.soldier_service import SoldierService
 from app.ui.admin_frame import AdminFrame
@@ -34,7 +37,7 @@ class AppWindow(ctk.CTk):
         self._current_frame: str | None = None
         self._nav_history: list[str] = []
         self._nav_buttons: dict[str, ctk.CTkButton] = {}
-        self._notice = self._notice_job = None
+        self._notice = self._notice_job = self._daily_job = None
         self._show_login()
 
     # ── Login ─────────────────────────────────────────────────────────────
@@ -52,6 +55,8 @@ class AppWindow(ctk.CTk):
             return
         self._build_main_layout()
         self.show_frame('home')
+        self._checked_on = None
+        self._daily_checks()
 
     def _logout(self):
         self.auth.logout()
@@ -66,6 +71,34 @@ class AppWindow(ctk.CTk):
         self.auth = AuthService()
         self._show_login()
         MessageBox(self, "Backup restored", "Please log in with a user from that backup.")
+
+    # ── Once a day ────────────────────────────────────────────────────────
+
+    def _daily_checks(self):
+        """At login, and again when the date changes on a laptop that is never switched off."""
+        self._daily_job = self.after(10 * 60 * 1000, self._daily_checks)
+        if self._checked_on == date.today():
+            return
+        first, self._checked_on = self._checked_on is None, date.today()
+        if not first and self._current_frame == 'home':
+            self.refresh()              # days and due dates have moved on
+        try:
+            backup.daily_backup()
+        except (OSError, ValueError, sqlite3.Error) as e:
+            self.notify(f"Today's automatic backup was not made. {e}")
+            return
+        days = self._days_since_usb_copy()
+        if self.auth.is_admin and days >= 7:
+            self.notify(f"No backup has been copied to a USB drive for {days} days.",
+                        ("Copy now", self.frames['backup'].copy_to_usb), seconds=60)
+
+    def _days_since_usb_copy(self) -> int:
+        db, today = self.auth.db, date.today()
+        last = db.get_setting('usb_copy')
+        if not last:
+            db.set_setting('usb_copy', today.isoformat())       # start counting now
+            return 0
+        return (today - date.fromisoformat(last)).days
 
     # ── Indoor and outdoor view ───────────────────────────────────────────
 
@@ -117,6 +150,9 @@ class AppWindow(ctk.CTk):
 
     def _clear_all(self):
         self._hide_notice()
+        if self._daily_job:
+            self.after_cancel(self._daily_job)
+            self._daily_job = None
         for w in self.winfo_children():
             w.destroy()
         self.frames.clear()

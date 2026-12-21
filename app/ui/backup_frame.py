@@ -2,6 +2,7 @@
 Backup and restore.
 """
 import os
+from datetime import date
 from tkinter import filedialog
 
 import customtkinter as ctk
@@ -22,7 +23,8 @@ class BackupFrame(ctk.CTkFrame):
         row = ctk.CTkFrame(self, fg_color='transparent')
         row.pack(anchor='w', pady=(0, 16))
         make_button(row, "Back up now", self._create, main=True, width=150).pack(side='left')
-        make_button(row, "Restore from a file", self._restore_from_file, width=170).pack(side='left', padx=10)
+        make_button(row, "Copy to a USB drive", self.copy_to_usb, width=170).pack(side='left', padx=10)
+        make_button(row, "Restore from a file", self._restore_from_file, width=170).pack(side='left')
         self.table = Table(self, [("Made", 30), ("Size", 12)], buttons_width=210, empty="No backups yet.")
         self.table.pack(fill='both', expand=True)
 
@@ -36,6 +38,23 @@ class BackupFrame(ctk.CTkFrame):
             self.ctrl.auth.user_id, self.ctrl.auth.username, 'BACKUP', os.path.basename(path))
         self.ctrl.notify("Backup made.")
         self.refresh()
+
+    def copy_to_usb(self):
+        drives = backup.usb_drives()
+        folder = filedialog.askdirectory(title="Choose the USB drive", initialdir=drives[0] if drives else None)
+        if not folder:
+            return
+        try:
+            backup.copy_backup_to(folder)
+        except (OSError, ValueError) as e:
+            MessageBox(self.ctrl, "Not copied", str(e))
+            return
+        self.refresh()
+        if os.path.splitdrive(os.path.abspath(folder))[0].upper() == os.path.splitdrive(backup.DATA_DIR)[0].upper():
+            self.ctrl.notify("Copied, but to the same disk as the app. A USB drive is safer.")
+            return
+        DatabaseManager.get_instance().set_setting('usb_copy', date.today().isoformat())
+        self.ctrl.notify("Backup copied. Lock the USB drive away.")
 
     def _restore_from_file(self):
         path = filedialog.askopenfilename(title="Choose a backup", filetypes=[("Backup", "*.zip")])

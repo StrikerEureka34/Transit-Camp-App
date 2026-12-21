@@ -7,18 +7,21 @@ import sqlite3
 import tempfile
 import zipfile
 from contextlib import closing
-from datetime import datetime
+from datetime import date, datetime
 
 from app.config import DB_PATH, KEY_FILE, BACKUP_DIR, DATA_DIR
 from app.utils.encryption import hide_file, key_matches_database
 
 
-def create_backup() -> str:
+KEEP_AUTOMATIC = 30     # backups made by hand are never removed
+
+
+def create_backup(automatic: bool = False) -> str:
     """Create a timestamped ZIP backup of the database and key file.
     Returns the path to the backup file.
     """
     ts = datetime.now().strftime('%Y%m%d_%H%M%S')
-    backup_path = os.path.join(BACKUP_DIR, f"backup_{ts}.zip")
+    backup_path = os.path.join(BACKUP_DIR, f"backup_{ts}{'_auto' * automatic}.zip")
 
     with tempfile.TemporaryDirectory(dir=DATA_DIR) as tmp:
         # Copy through SQLite: recent changes live in transit_camp.db-wal,
@@ -35,6 +38,39 @@ def create_backup() -> str:
         os.replace(part, backup_path)
 
     return backup_path
+
+
+def daily_backup():
+    """One backup a day without anyone asking, keeping the newest 30."""
+    names = [b['name'] for b in list_backups()]
+    if any(n.startswith(f"backup_{date.today():%Y%m%d}") for n in names):
+        return
+    with closing(sqlite3.connect(DB_PATH)) as conn:
+        if not conn.execute('SELECT 1 FROM soldiers LIMIT 1').fetchone():
+            return      # if records ever vanish, empty backups must not push out the good ones
+    create_backup(automatic=True)
+    automatic = [b['path'] for b in list_backups() if b['name'].endswith('_auto.zip')]
+    for path in automatic[KEEP_AUTOMATIC:]:
+        delete_backup(path)
+
+
+def copy_backup_to(folder: str) -> str:
+    """Make a new backup, copy it to the folder and check the copy. Returns its path."""
+    path = create_backup()
+    copy = shutil.copy(path, folder)
+    with zipfile.ZipFile(copy) as zf:
+        if zf.testzip():
+            raise OSError("The copy is damaged. Please try another drive.")
+    return copy
+
+
+def usb_drives() -> list[str]:
+    """Drive letters Windows calls removable, e.g. ['E:/']."""
+    try:
+        import ctypes
+        return [f"{c}:/" for c in 'DEFGHIJKLMNOPQRSTUVWXYZ' if ctypes.windll.kernel32.GetDriveTypeW(f"{c}:\\") == 2]
+    except AttributeError:      # not on Windows
+        return []
 
 
 def list_backups() -> list[dict]:
