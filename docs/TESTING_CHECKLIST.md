@@ -68,23 +68,20 @@ Manual testing checklist for the Military Transit Camp Management System.
 
 ---
 
-## 5. QR Scanning
+## 5. Label Scanning
 
 - [ ] **← Back button** visible in scan header
 - [ ] Back button resets scan page when results are showing
 - [ ] Back button navigates to previous page when scan page is clean
-- [ ] Start Camera button opens webcam feed
-- [ ] Live video feed displayed in the frame
-- [ ] QR code detection works (test with generated QR)
-- [ ] Detected QR shows soldier info in result panel
+- [ ] Scan box has the cursor as soon as the page opens
+- [ ] Scanning a printed label barcode shows soldier info (no key press needed)
+- [ ] Scan box clears itself, and a second label can be scanned straight away
 - [ ] **🔍 View Details** button navigates to Soldier Detail
-- [ ] **🖨 Print QR Label** button opens Windows print dialog
+- [ ] **🖨 Print Code** button opens Windows print dialog
 - [ ] **🔄 Scan Again** button resets for next scan
-- [ ] Stop Camera button stops the feed
 - [ ] Manual entry field accepts System ID
 - [ ] Manual lookup finds existing soldier
 - [ ] Manual lookup shows error for invalid ID
-- [ ] Camera stops when navigating away (no TclError)
 
 ---
 
@@ -109,8 +106,9 @@ Manual testing checklist for the Military Transit Camp Management System.
 - [ ] Fields become editable entries
 - [ ] "Save Changes" persists updates
 - [ ] "Cancel" reverts to view mode
-- [ ] "Print QR" opens QR print dialog
-- [ ] "Regenerate QR" creates new QR label
+- [ ] "Show Code" opens the label preview, with all four buttons visible
+- [ ] "Print Code" prints the barcode and ID only
+- [ ] "Regenerate" redraws the label
 - [ ] "Add Visit" opens new visit dialog
 - [ ] Visit dialog has all required fields
 - [ ] Visit dialog validation works
@@ -198,7 +196,6 @@ Manual testing checklist for the Military Transit Camp Management System.
 - [ ] Special characters in name (O'Brien, hyphenated names)
 - [ ] Very long remark text
 - [ ] Concurrent access (two instances) — expected: one will get DB locked error
-- [ ] Application handles missing webcam gracefully
 - [ ] Application handles corrupted QR image gracefully
 
 ---
@@ -221,6 +218,6 @@ Manual testing checklist for the Military Transit Camp Management System.
 - **OS:** Windows _______
 - **Python:** _______
 - **Screen Resolution:** _______
-- **Webcam:** Yes / No
+- **Barcode reader:** Yes / No
 - **Tester:** _______
 - **Date:** _______

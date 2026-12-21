@@ -14,8 +14,8 @@ This system replaces manual register-based tracking at military transit camps. W
 |---|---|
 | **Soldier Registration** | Capture all personal and visit details, auto-generate unique System ID |
 | **QR Code Generation** | Printable QR labels with soldier info, sent to Windows printer automatically |
-| **QR Scanning** | Webcam-based scanning for instant record retrieval with back/reset controls |
-| **Windows Print** | QR labels sent directly to the Windows print dialog on registration and on demand |
+| **Label Scanning** | USB barcode reader for instant record retrieval with back/reset controls |
+| **Windows Print** | Barcode and ID only (no personal details) sent directly to the Windows print dialog on registration and on demand |
 | **Visit Tracking** | Full history of all transit camp visits per soldier |
 | **Date & Time Pickers** | Calendar dropdown for dates, spinner for time – no typing required |
 | **Auto Stay Duration** | Duration between reporting and dispatch dates calculated automatically |
@@ -38,7 +38,7 @@ This system replaces manual register-based tracking at military transit camps. W
 - **Python 3.10+**- [Download here](https://www.python.org/downloads/)
   -  During installation, check **"Add Python to PATH"**
 - **Internet access** (for initial setup only- the app works fully offline afterward)
-- **Webcam** (optional, for QR scanning- you can always type IDs manually)
+- **USB barcode reader** (optional, keyboard type, e.g. Symbol LS2208- you can always type IDs manually)
 - **Printer** (optional, for QR label printing)
 
 ### Installation  (one time only)
@@ -66,7 +66,8 @@ This system replaces manual register-based tracking at military transit camps. W
 | **UI Framework** | CustomTkinter | Modern look, native feel, no browser dependency, lightweight |
 | **Database** | SQLite (WAL mode) | Zero-config, file-based, perfect for single-machine offline use |
 | **QR Generation** | `qrcode` + Pillow | Pure Python, generates high-quality PNG/labels |
-| **QR Scanning** | OpenCV + pyzbar | Robust webcam capture and QR decoding |
+| **Barcodes** | `python-barcode` (Code 128) | Pure Python, standard library for 1D barcodes |
+| **Label Scanning** | USB barcode reader | Types like a keyboard, so no driver or library is needed |
 | **Encryption** | `cryptography` (Fernet) | AES-128-CBC encryption for sensitive fields at rest |
 | **Password Hashing** | PBKDF2-SHA256 (260k iterations) | Industry-standard, no C dependency |
 | **Export** | `openpyxl` | Excel export with formatting, also CSV via stdlib |
@@ -111,7 +112,7 @@ Recruitment_App_Project/
 │   │   ├── login_frame.py     # Login screen
 │   │   ├── dashboard_frame.py # Dashboard with stats & quick actions
 │   │   ├── register_frame.py  # Soldier registration (date/time pickers)
-│   │   ├── scan_frame.py      # Webcam QR scanner (threaded, back nav)
+│   │   ├── scan_frame.py      # Barcode reader / manual ID lookup
 │   │   ├── search_frame.py    # Search with results table + ZIP export
 │   │   ├── soldier_detail_frame.py  # Soldier details + visit history
 │   │   ├── admin_frame.py     # User mgmt, logs, export
@@ -219,22 +220,22 @@ Recruitment_App_Project/
 4. Pick times using the **time spinner** (▲/▼ buttons)
 5. **Stay duration is calculated automatically** when both dates are set
 6. Click **Register & Generate QR**
-7. The **Windows print dialog** opens automatically so you can print the QR label
+7. The **Windows print dialog** opens automatically so you can print the barcode (code and ID only)
 8. A preview dialog also appears with options to Open File / Open Folder
 
-### Scanning a QR Code
-1. Click **Scan QR** in sidebar
-2. Click **Start Camera**
-3. Hold the QR code in front of the webcam
-4. System auto-detects and shows soldier info
+### Scanning a Label
+1. Plug in the USB barcode reader
+2. Click **Scan Label** in sidebar
+3. Scan the **striped barcode** on the printed label (1D readers cannot read the QR code)
+4. The soldier's info appears automatically
 5. Choose an action:
-   - ** View Details**- open the full soldier record
-   - ** Print QR Label**- send the label to your Windows printer
-   - ** Scan Again**- reset and scan the next QR
+   - **View Details**- open the full soldier record
+   - **Print Code**- print the barcode and ID only
+   - **Scan Again**- reset and scan the next label
 6. Press **← Back** to return to the previous page (or reset if results are showing)
 
 ### Manual Lookup
-- Go to **Scan QR** → type the System ID in the Manual Entry box → click Look Up
+- Go to **Scan Label** → type the System ID → press Enter or click Look Up
 - Or go to **Search** → search by Army No, Name, etc.
 
 ### Exporting Data

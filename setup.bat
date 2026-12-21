@@ -58,15 +58,13 @@ echo.
 
 REM ── Activate and install dependencies ───────────────────────────────────────
 echo [3/5] Installing dependencies (this may take a few minutes)...
-call venv\Scripts\activate.bat
-
-pip install --upgrade pip >nul 2>&1
-pip install -r requirements.txt
+venv\Scripts\python.exe -m pip install --upgrade pip >nul 2>&1
+venv\Scripts\python.exe -m pip install -r requirements.txt
 if errorlevel 1 (
     echo.
     echo  ERROR: Failed to install some dependencies.
     echo  Please check your internet connection and try again.
-    echo  You can also try: venv\Scripts\pip install -r requirements.txt
+    echo  You can also try: venv\Scripts\python.exe -m pip install -r requirements.txt
     pause
     exit /b 1
 )
@@ -75,24 +73,15 @@ echo.
 REM ── Verify critical packages ────────────────────────────────────────────────
 echo [4/5] Verifying critical packages...
 
-python -c "import customtkinter; print('  customtkinter:', customtkinter.__version__)" 2>nul
+venv\Scripts\python.exe -c "import customtkinter; print('  customtkinter:', customtkinter.__version__)" 2>nul
 if errorlevel 1 echo  WARNING: customtkinter not found
 
-python -c "import cv2; print('  opencv:', cv2.__version__)" 2>nul
-if errorlevel 1 echo  WARNING: opencv-python not found
-
-python -c "import qrcode; print('  qrcode: OK')" 2>nul
+venv\Scripts\python.exe -c "import qrcode; print('  qrcode: OK')" 2>nul
 if errorlevel 1 echo  WARNING: qrcode not found
 
-python -c "import cryptography; print('  cryptography: OK')" 2>nul
+venv\Scripts\python.exe -c "import cryptography; print('  cryptography: OK')" 2>nul
 if errorlevel 1 echo  WARNING: cryptography not found
 
-python -c "from pyzbar import pyzbar; print('  pyzbar: OK')" 2>nul
-if errorlevel 1 (
-    echo  NOTE: pyzbar not available - QR scanning will use OpenCV fallback.
-    echo  To install: pip install pyzbar
-    echo  You may also need Visual C++ Redistributable.
-)
 echo.
 
 REM ── Create data directories ─────────────────────────────────────────────────

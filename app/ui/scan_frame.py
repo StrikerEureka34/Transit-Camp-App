@@ -1,28 +1,22 @@
 """
-QR Scan frame – webcam-based QR reader with live preview.
-Uses a background thread for frame capture to prevent UI freezing.
+Scan frame – looks up a soldier from a USB barcode reader or a typed ID.
 """
-import queue
-import threading
+import re
 import customtkinter as ctk
 
 from app.config import COLORS, FONT_SIZE_MD, FONT_SIZE_XL
 from app.ui.components.styled_widgets import make_label, make_button, make_entry, MessageBox
 
+from app.services.qr_service import QRService
+from app.utils.helpers import print_file
+
 
 class ScanFrame(ctk.CTkFrame):
-    """Webcam QR scanning with live video feed (threaded)."""
+    """Barcode reader / manual ID lookup. A USB reader types like a keyboard."""
 
     def __init__(self, parent, app_controller):
         super().__init__(parent, fg_color=COLORS['bg_primary'])
         self.ctrl = app_controller
-        self._cap = None
-        self._running = False
-        self._after_id = None
-        self._thread: threading.Thread | None = None
-        self._frame_queue: queue.Queue = queue.Queue(maxsize=2)
-        self._detected_id: str | None = None
-        self._detection_lock = threading.Lock()
         self._build_ui()
 
     def _build_ui(self):
@@ -35,71 +29,42 @@ class ScanFrame(ctk.CTkFrame):
                     width=100, height=36, color='#555555',
                     font_size=13).pack(side='left', padx=15, pady=14)
 
-        make_label(header, "SCAN QR CODE", size=FONT_SIZE_XL, bold=True,
+        make_label(header, "SCAN LABEL", size=FONT_SIZE_XL, bold=True,
                    color=COLORS['accent']).pack(side='left', padx=10, pady=12)
 
         body = ctk.CTkFrame(self, fg_color='transparent')
         body.pack(fill='both', expand=True, padx=20, pady=10)
 
-        # Left: video feed
-        left = ctk.CTkFrame(body, fg_color=COLORS['bg_card'], corner_radius=12,
-                            border_width=1, border_color=COLORS['border'])
-        left.pack(side='left', fill='both', expand=True, padx=(0, 10))
-
-        self.video_label = ctk.CTkLabel(left, text="Camera feed will appear here\n\nClick 'Start Camera' to begin",
-                                        font=ctk.CTkFont(size=16),
-                                        text_color=COLORS['text_secondary'])
-        self.video_label.pack(fill='both', expand=True, padx=10, pady=10)
-
-        # Right: controls + result
-        right = ctk.CTkFrame(body, fg_color='transparent', width=320)
-        right.pack(side='right', fill='y', padx=(10, 0))
-        right.pack_propagate(False)
-
-        # Camera controls
-        ctrl_card = ctk.CTkFrame(right, fg_color=COLORS['bg_card'], corner_radius=12,
+        # Left: scan box
+        scan_card = ctk.CTkFrame(body, fg_color=COLORS['bg_card'], corner_radius=12,
                                  border_width=1, border_color=COLORS['border'])
-        ctrl_card.pack(fill='x', pady=(0, 10))
+        scan_card.pack(side='left', fill='both', expand=True, padx=(0, 10))
 
-        make_label(ctrl_card, "Camera Controls", size=16, bold=True,
-                   color=COLORS['accent']).pack(pady=(15, 10))
+        box = ctk.CTkFrame(scan_card, fg_color='transparent')
+        box.place(relx=0.5, rely=0.45, anchor='center')
 
-        self.start_btn = make_button(ctrl_card, "📷  Start Camera",
-                                     command=self._start_camera, width=260,
-                                     color=COLORS['success'])
-        self.start_btn.pack(pady=5, padx=20)
+        make_label(box, "Scan the barcode on the label", size=FONT_SIZE_XL, bold=True,
+                   color=COLORS['accent']).pack(pady=(0, 5))
+        make_label(box, "or type the System ID, e.g. TC-202603-00001",
+                   color=COLORS['text_secondary']).pack(pady=(0, 20))
 
-        self.stop_btn = make_button(ctrl_card, "⏹  Stop Camera",
-                                    command=self._stop_camera, width=260,
-                                    color=COLORS['error'])
-        self.stop_btn.pack(pady=(5, 5), padx=20)
+        # placeholder=None (not ""): in placeholder mode CTkEntry drops scanned text
+        self.manual_entry = make_entry(box, placeholder=None, width=360)
+        self.manual_entry.pack(pady=5)
+        self.manual_entry.bind('<KeyRelease>', self._on_entry_key)
 
-        self.status_label = make_label(ctrl_card, "Status: Idle", size=12,
+        make_button(box, "🔍  Look Up", command=self._manual_lookup, width=360,
+                    color=COLORS['info']).pack(pady=5)
+
+        self.status_label = make_label(box, "Status: Ready to scan", size=FONT_SIZE_MD,
                                        color=COLORS['text_secondary'])
-        self.status_label.pack(pady=(5, 15))
-
-        # Manual entry fallback
-        manual_card = ctk.CTkFrame(right, fg_color=COLORS['bg_card'], corner_radius=12,
-                                   border_width=1, border_color=COLORS['border'])
-        manual_card.pack(fill='x', pady=10)
-
-        make_label(manual_card, "Manual Entry", size=16, bold=True,
-                   color=COLORS['accent']).pack(pady=(15, 10))
-        make_label(manual_card, "Enter System ID manually:", size=12).pack(padx=20, anchor='w')
-
-        self.manual_entry = make_entry(manual_card, placeholder="TC-YYYYMM-NNNNN", width=260)
-        self.manual_entry.pack(padx=20, pady=5)
-
-        make_button(manual_card, "🔍  Look Up",
-                    command=self._manual_lookup, width=260,
-                    color=COLORS['info']).pack(padx=20, pady=(5, 15))
-
-        self.manual_entry.bind('<Return>', lambda e: self._manual_lookup())
+        self.status_label.pack(pady=(15, 0))
 
         # Result area
-        result_card = ctk.CTkFrame(right, fg_color=COLORS['bg_card'], corner_radius=12,
+        result_card = ctk.CTkFrame(body, width=380, fg_color=COLORS['bg_card'], corner_radius=12,
                                    border_width=1, border_color=COLORS['border'])
-        result_card.pack(fill='both', expand=True, pady=(10, 0))
+        result_card.pack(side='right', fill='y', padx=(10, 0))
+        result_card.pack_propagate(False)
 
         make_label(result_card, "Scan Result", size=16, bold=True,
                    color=COLORS['accent']).pack(pady=(15, 10))
@@ -117,194 +82,36 @@ class ScanFrame(ctk.CTkFrame):
         self.action_frame = ctk.CTkFrame(result_card, fg_color='transparent')
         self.action_frame.pack(fill='x', padx=15, pady=(0, 12))
 
-    # ── Camera Control ────────────────────────────────────────────────────
+    # ── Lookup ────────────────────────────────────────────────────────────
 
-    def _start_camera(self):
-        if self._running:
-            return
-        try:
-            import cv2
-            self._cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
-            if not self._cap.isOpened():
-                self._cap = cv2.VideoCapture(0)
-            if not self._cap.isOpened():
-                MessageBox(self.winfo_toplevel(), "Camera Error",
-                           "Could not open webcam. Please check connection.",
-                           msg_type='error')
-                return
-            self._running = True
-            self._detected_id = None
-            # Clear old frames
-            while not self._frame_queue.empty():
-                try:
-                    self._frame_queue.get_nowait()
-                except queue.Empty:
-                    break
-
-            self.status_label.configure(text="Status: Scanning...",
-                                        text_color=COLORS['success'])
-
-            # Start background capture thread
-            self._thread = threading.Thread(target=self._capture_loop, daemon=True)
-            self._thread.start()
-
-            # Start UI update loop
-            self._update_display()
-
-        except ImportError:
-            MessageBox(self.winfo_toplevel(), "Missing Dependency",
-                       "OpenCV (cv2) is not installed.\nRun: pip install opencv-python",
-                       msg_type='error')
-        except Exception as e:
-            MessageBox(self.winfo_toplevel(), "Camera Error", str(e), msg_type='error')
-
-    def _stop_camera(self):
-        was_running = self._running
-        self._running = False
-        if self._after_id:
-            try:
-                self.after_cancel(self._after_id)
-            except Exception:
-                pass
-            self._after_id = None
-        # Wait for thread to finish (briefly)
-        if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=1.0)
-        self._thread = None
-        if self._cap:
-            try:
-                self._cap.release()
-            except Exception:
-                pass
-            self._cap = None
-        # Drain the frame queue
-        while not self._frame_queue.empty():
-            try:
-                self._frame_queue.get_nowait()
-            except queue.Empty:
-                break
-        # Only update UI if camera was actually running (avoids redundant destroy/recreate)
-        if was_running:
-            self.status_label.configure(text="Status: Stopped",
-                                        text_color=COLORS['text_secondary'])
-            # Destroy and recreate video label to avoid stale image refs
-            try:
-                parent = self.video_label.master
-                self.video_label.destroy()
-                self.video_label = ctk.CTkLabel(
-                    parent,
-                    text="Camera stopped.\nClick 'Start Camera' to resume.",
-                    font=ctk.CTkFont(size=16),
-                    text_color=COLORS['text_secondary'],
-                )
-                self.video_label.pack(fill='both', expand=True, padx=10, pady=10)
-            except Exception:
-                pass
-
-    def _capture_loop(self):
-        """Background thread: reads frames and decodes QR codes."""
-        try:
-            import cv2
-            from app.services.qr_service import QRService
-        except ImportError:
-            return
-
-        while self._running:
-            if self._cap is None or not self._cap.isOpened():
-                break
-            try:
-                ret, frame = self._cap.read()
-                if not ret:
-                    continue
-
-                # Try QR decode
-                decoded = QRService.decode_frame(frame)
-                if decoded:
-                    with self._detection_lock:
-                        self._detected_id = decoded[0]
-                    # Don't break – let the UI loop handle it
-
-                # Put frame in queue (drop old if full)
-                try:
-                    self._frame_queue.put_nowait(frame)
-                except queue.Full:
-                    try:
-                        self._frame_queue.get_nowait()
-                        self._frame_queue.put_nowait(frame)
-                    except Exception:
-                        pass
-            except Exception:
-                pass
-
-    def _update_display(self):
-        """Main thread: updates display from the frame queue."""
-        if not self._running:
-            return
-
-        # Check for QR detection
-        detected = None
-        with self._detection_lock:
-            if self._detected_id:
-                detected = self._detected_id
-                self._detected_id = None
-
-        if detected:
-            self._on_qr_detected(detected)
-            return
-
-        # Get latest frame from queue (skip old ones)
-        frame = None
-        while not self._frame_queue.empty():
-            try:
-                frame = self._frame_queue.get_nowait()
-            except queue.Empty:
-                break
-
-        if frame is not None:
-            try:
-                import cv2
-                from PIL import Image
-
-                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                pil_img = Image.fromarray(frame_rgb)
-
-                # Scale to fit
-                display_w = max(self.video_label.winfo_width() - 20, 320)
-                display_h = max(self.video_label.winfo_height() - 20, 240)
-                pil_img = pil_img.resize((display_w, display_h), Image.LANCZOS)
-
-                ctk_img = ctk.CTkImage(light_image=pil_img, dark_image=pil_img,
-                                       size=pil_img.size)
-                self.video_label.configure(image=ctk_img, text="")
-                self.video_label._ctk_image = ctk_img  # prevent GC
-            except Exception:
-                pass
-
-        if self._running:
-            self._after_id = self.after(33, self._update_display)  # ~30 fps
-
-    def _on_qr_detected(self, system_id: str):
-        """Handle a detected QR code."""
-        self._stop_camera()
-        self._show_result(system_id)
+    def _on_entry_key(self, event):
+        """Look up on Enter, or as soon as a full ID is in the box.
+        USB readers type like a keyboard and many do not send Enter."""
+        text = self.manual_entry.get().strip()
+        if re.search(r'TC-\d{6}-\d{5}$', text, re.IGNORECASE) or (text and event.keysym == 'Return'):
+            self._manual_lookup()
 
     def _manual_lookup(self):
-        system_id = self.manual_entry.get().strip()
+        # upper(): Caps Lock makes a USB reader type in lower case
+        system_id = self.manual_entry.get().strip().upper()
+        # Ignore leftovers from an earlier incomplete scan
+        match = re.search(r'TC-\d{6}-\d{5}$', system_id)
+        if match:
+            system_id = match[0]
         if not system_id:
             MessageBox(self.winfo_toplevel(), "Input Required",
                        "Please enter a System ID.", msg_type='warning')
             return
+        self.manual_entry.delete(0, 'end')  # ready for the next scan
         self._show_result(system_id)
 
     def _go_back(self):
         """Context-aware back: reset scan first, navigate away second."""
         # If results / action buttons are visible, reset to clean scan state
         if self.action_frame.winfo_children():
-            self._stop_camera()
             self.refresh()
             return
         # Otherwise navigate to previous page
-        self._stop_camera()
         self.ctrl.go_back()
 
     def _clear_action_buttons(self):
@@ -324,6 +131,8 @@ class ScanFrame(ctk.CTkFrame):
         if not soldier:
             self.result_text.insert('1.0', f"No record found for:\n{system_id}")
             self.result_text.configure(state='disabled')
+            self.status_label.configure(text="Status: Not found",
+                                        text_color=COLORS['error'])
             MessageBox(self.winfo_toplevel(), "Not Found",
                        f"No soldier record found for ID:\n{system_id}", msg_type='warning')
             return
@@ -348,62 +157,31 @@ class ScanFrame(ctk.CTkFrame):
 
         # Show action buttons
         sid = soldier['system_id']
-        qr_path = soldier.get('qr_code_path', '')
 
         make_button(self.action_frame, "🔍 View Details",
                     command=lambda: self.ctrl.show_soldier_detail(sid, back_to='scan'),
                     width=260, color=COLORS['info']).pack(pady=(4, 2))
 
-        make_button(self.action_frame, "🖨  Print QR Label",
-                    command=lambda: self._open_print(sid, qr_path),
+        make_button(self.action_frame, "🖨  Print Code",
+                    command=lambda: self._print_code(sid),
                     width=260, color=COLORS['accent']).pack(pady=2)
 
         make_button(self.action_frame, "🔄  Scan Again",
                     command=self.refresh,
                     width=260, color=COLORS['success']).pack(pady=(2, 4))
 
-    def _open_print(self, system_id: str, qr_path: str):
-        """Send QR label directly to Windows print dialog."""
-        import os
-        if not qr_path or not os.path.exists(qr_path):
-            from app.services.soldier_service import SoldierService
-            svc = SoldierService()
-            qr_path = svc.regenerate_qr(system_id)
-            if not qr_path:
-                MessageBox(self.winfo_toplevel(), "Error",
-                           "Could not generate QR label.", msg_type='error')
-                return
-        # Trigger Windows native print dialog directly
-        try:
-            import sys
-            if sys.platform == 'win32':
-                os.startfile(qr_path, 'print')
-            else:
-                from app.utils.helpers import open_file_external
-                open_file_external(qr_path)
-        except OSError:
-            # Fall back to QR preview dialog
-            from app.ui.components.qr_print_dialog import QRPrintDialog
-            QRPrintDialog(self.winfo_toplevel(), qr_path, system_id)
+    def _print_code(self, system_id: str):
+        """Print the barcode only, freshly drawn."""
+        from app.services.soldier_service import SoldierService
+        path = SoldierService().regenerate_qr(system_id)
+        if not path or not print_file(QRService.print_path(path)):
+            MessageBox(self.winfo_toplevel(), "Print Error",
+                       "Could not open the print window.", msg_type='error')
 
     # ── Lifecycle ─────────────────────────────────────────────────────────
 
     def refresh(self):
         """Called when navigating to this frame – reset state for reuse."""
-        self._detected_id = None
-        # Recreate video label to avoid stale image references
-        try:
-            parent = self.video_label.master
-            self.video_label.destroy()
-            self.video_label = ctk.CTkLabel(
-                parent,
-                text="Camera feed will appear here\n\nClick 'Start Camera' to begin",
-                font=ctk.CTkFont(size=16),
-                text_color=COLORS['text_secondary'],
-            )
-            self.video_label.pack(fill='both', expand=True, padx=10, pady=10)
-        except Exception:
-            pass
         # Reset result text
         self.result_text.configure(state='normal')
         self.result_text.delete('1.0', 'end')
@@ -411,14 +189,8 @@ class ScanFrame(ctk.CTkFrame):
         self.result_text.configure(state='disabled')
         # Clear action buttons
         self._clear_action_buttons()
-        self.status_label.configure(text="Status: Idle",
+        self.status_label.configure(text="Status: Ready to scan",
                                     text_color=COLORS['text_secondary'])
-
-    def on_hide(self):
-        """Called when navigating away – stop camera."""
-        self._stop_camera()
-
-    def destroy(self):
-        self._stop_camera()
-        super().destroy()
-
+        # Cursor in the box so a USB reader can scan straight away
+        self.manual_entry.delete(0, 'end')
+        self.manual_entry.focus_set()

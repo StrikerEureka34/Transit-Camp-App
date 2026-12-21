@@ -57,7 +57,7 @@ class DashboardFrame(ctk.CTkFrame):
 
         buttons_config = [
             ("➕  Register Soldier", 'register', COLORS['success']),
-            ("📷  Scan QR Code", 'scan', COLORS['info']),
+            ("🏷  Scan Label", 'scan', COLORS['info']),
             ("🔍  Search Records", 'search', COLORS['btn_primary']),
             ("🖨  Print QR", 'search', COLORS['accent']),
             ("⚙  Admin Panel", 'admin', '#6A5ACD'),

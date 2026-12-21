@@ -12,7 +12,7 @@ echo  ============================================================
 echo.
 
 REM ── Check that setup has been run ──────────────────────────────────────────
-if not exist "venv\Scripts\activate.bat" (
+if not exist "venv\Scripts\python.exe" (
     echo  ERROR: Setup has not been run yet.
     echo.
     echo  Please double-click  setup.bat  first, then try again.
@@ -21,14 +21,12 @@ if not exist "venv\Scripts\activate.bat" (
     exit /b 1
 )
 
-REM ── Activate virtual environment ───────────────────────────────────────────
-call venv\Scripts\activate.bat
-
 echo  Starting application...
 echo  (Close this window or press Ctrl+C to stop the app)
 echo.
 
-python -m app.main
+REM Call the venv Python directly: activate.bat breaks if this folder is moved.
+venv\Scripts\python.exe -m app.main
 
 if errorlevel 1 (
     echo.

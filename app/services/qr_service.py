@@ -1,13 +1,24 @@
 """
-QR code generation, printable label creation, and webcam scanning.
+QR code / barcode generation and printable label creation.
 """
 import os
-from io import BytesIO
 
 import qrcode
+from barcode import Code128
+from barcode.writer import ImageWriter
 from PIL import Image, ImageDraw, ImageFont
 
 from app.config import QR_DIR
+
+
+def make_barcode(text: str, px: int, height_mm: float, write_text: bool = False) -> Image.Image:
+    """Code 128 barcode, for laser readers that cannot read QR codes.
+    px = pixels per thinnest bar. Tying dpi to it keeps every bar a whole number of pixels."""
+    unit = 25.4 / 75  # mm, thinnest bar
+    return Code128(text, writer=ImageWriter()).render({
+        'module_width': unit, 'module_height': height_mm, 'quiet_zone': 10 * unit,
+        'dpi': 75 * px, 'write_text': write_text, 'font_size': 10, 'text_distance': 4,
+    })
 
 
 class QRService:
@@ -31,12 +42,20 @@ class QRService:
         # Printable label
         label_path = os.path.join(QR_DIR, f"{system_id}_label.png")
         self._create_label(qr_img, system_id, soldier, label_path)
+        # Barcode and ID only - no name, rank or army number on paper
+        make_barcode(system_id, px=4, height_mm=15, write_text=True).save(
+            self.print_path(label_path), dpi=(300, 300))
 
         return label_path
 
+    @staticmethod
+    def print_path(label_path: str) -> str:
+        """Code-only image that goes to the printer; the full label is for the screen."""
+        return label_path.replace('_label.png', '_print.png')
+
     def _create_label(self, qr_img: Image.Image, system_id: str,
                       soldier: dict | None, out_path: str):
-        """Create a printable label with QR + soldier info."""
+        """Create the on-screen label with QR, barcode and soldier info."""
         label_w, label_h = 500, 680
         label = Image.new('RGB', (label_w, label_h), 'white')
         draw = ImageDraw.Draw(label)
@@ -83,49 +102,17 @@ class QRService:
                           font=font_body, anchor='mm')
                 y += 30
 
+        # Barcode of the same ID, for 1D laser readers (e.g. Symbol LS2208)
+        barcode = make_barcode(system_id, px=2, height_mm=13)
+        label.paste(barcode, ((label_w - barcode.width) // 2, 535))
+
         # Footer
         draw.line([(20, label_h - 50), (label_w - 20, label_h - 50)], fill='#999999')
         draw.text((label_w // 2, label_h - 25),
-                  "Scan QR to retrieve record", fill='#666666',
+                  "Scan barcode to retrieve record", fill='#666666',
                   font=font_small, anchor='mm')
 
         # Border
         draw.rectangle([(0, 0), (label_w - 1, label_h - 1)], outline='#333333', width=2)
 
         label.save(out_path, quality=95)
-
-    # ── Scanning ──────────────────────────────────────────────────────────
-
-    @staticmethod
-    def decode_frame(frame):
-        """Try to decode QR codes from an OpenCV BGR frame.
-        Returns list of decoded strings.
-        """
-        results = []
-
-        # Method 1 – pyzbar (more robust)
-        try:
-            from pyzbar import pyzbar as pyzbar_mod
-            decoded = pyzbar_mod.decode(frame)
-            for obj in decoded:
-                text = obj.data.decode('utf-8', errors='ignore').strip()
-                if text:
-                    results.append(text)
-            if results:
-                return results
-        except ImportError:
-            pass
-        except Exception:
-            pass
-
-        # Method 2 – OpenCV QRCodeDetector
-        try:
-            import cv2
-            detector = cv2.QRCodeDetector()
-            data, _, _ = detector.detectAndDecode(frame)
-            if data:
-                results.append(data.strip())
-        except Exception:
-            pass
-
-        return results

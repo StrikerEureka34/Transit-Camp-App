@@ -11,7 +11,8 @@ from app.ui.components.styled_widgets import (
     DatePickerEntry, TimePickerEntry,
 )
 from app.ui.components.qr_print_dialog import QRPrintDialog
-from app.utils.helpers import get_date_str, get_time_str, calculate_stay_duration
+from app.services.qr_service import QRService
+from app.utils.helpers import get_date_str, get_time_str, calculate_stay_duration, print_file
 
 
 class SoldierDetailFrame(ctk.CTkFrame):
@@ -153,16 +154,19 @@ class SoldierDetailFrame(ctk.CTkFrame):
                         color='#555555').pack(side='left', padx=5)
         else:
             make_button(self.action_bar, "✏ Edit Details",
-                        command=self._toggle_edit, width=160,
+                        command=self._toggle_edit, width=130,
                         color=COLORS['info']).pack(side='left', padx=5)
-            make_button(self.action_bar, "🖨 Print QR",
-                        command=self._print_qr, width=140,
+            make_button(self.action_bar, "👁 Show Code",
+                        command=self._show_code, width=130,
+                        color=COLORS['btn_primary']).pack(side='left', padx=5)
+            make_button(self.action_bar, "🖨 Print Code",
+                        command=self._print_code, width=130,
                         color=COLORS['accent']).pack(side='left', padx=5)
-            make_button(self.action_bar, "🔄 Regenerate QR",
-                        command=self._regen_qr, width=170,
+            make_button(self.action_bar, "🔄 Regenerate",
+                        command=self._regen_qr, width=140,
                         color=COLORS['warning']).pack(side='left', padx=5)
             make_button(self.action_bar, "➕ Add Visit",
-                        command=self._show_new_visit_form, width=140,
+                        command=self._show_new_visit_form, width=130,
                         color=COLORS['success']).pack(side='left', padx=5)
 
         # ── Visit History ─────────────────────────────────────────────────
@@ -236,27 +240,25 @@ class SoldierDetailFrame(ctk.CTkFrame):
         MessageBox(self.winfo_toplevel(), "Saved", "Details updated.", msg_type='success')
         self.load_soldier(self._soldier['system_id'])
 
-    def _print_qr(self):
-        if not self._soldier:
-            return
-        qr_path = self._soldier.get('qr_code_path', '')
-        if qr_path:
-            QRPrintDialog(self.winfo_toplevel(), qr_path, self._soldier['system_id'])
-        else:
-            self._regen_qr()
+    def _fresh_label(self) -> str:
+        """Redraw the label so it always matches the current details."""
+        from app.services.soldier_service import SoldierService
+        path = SoldierService().regenerate_qr(self._soldier['system_id'])
+        self._soldier['qr_code_path'] = path
+        return path
+
+    def _show_code(self):
+        QRPrintDialog(self.winfo_toplevel(), self._fresh_label(), self._soldier['system_id'])
+
+    def _print_code(self):
+        if not print_file(QRService.print_path(self._fresh_label())):
+            MessageBox(self.winfo_toplevel(), "Print Error",
+                       "Could not open the print window.", msg_type='error')
 
     def _regen_qr(self):
-        if not self._soldier:
-            return
-        from app.services.soldier_service import SoldierService
-        svc = SoldierService()
-        qr_path = svc.regenerate_qr(self._soldier['system_id'])
-        if qr_path:
-            MessageBox(self.winfo_toplevel(), "QR Regenerated",
-                       "QR code has been regenerated.", msg_type='success')
-            self._soldier['qr_code_path'] = qr_path
-            self.after(300, lambda: QRPrintDialog(
-                self.winfo_toplevel(), qr_path, self._soldier['system_id']))
+        self._fresh_label()
+        MessageBox(self.winfo_toplevel(), "Code Regenerated",
+                   "The code has been regenerated.\nClick Show Code to see it.", msg_type='success')
 
     # ── New Visit Dialog ──────────────────────────────────────────────────
 

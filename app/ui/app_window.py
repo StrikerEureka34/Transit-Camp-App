@@ -112,7 +112,7 @@ class AppWindow(ctk.CTk):
         nav_items = [
             ('dashboard', '📊  Dashboard'),
             ('register',  '➕  Register'),
-            ('scan',      '📷  Scan QR'),
+            ('scan',      '🏷  Scan Label'),
             ('search',    '🔍  Search'),
             ('admin',     '⚙  Admin'),
             ('backup',    '💾  Backup'),
@@ -174,8 +174,6 @@ class AppWindow(ctk.CTk):
         # Hide current
         if self._current_frame and self._current_frame in self.frames:
             old_frame = self.frames[self._current_frame]
-            if hasattr(old_frame, 'on_hide'):
-                old_frame.on_hide()
             old_frame.pack_forget()
 
         # Show new
@@ -220,10 +218,6 @@ class AppWindow(ctk.CTk):
         )
 
     def _do_logout(self):
-        # Stop camera if running
-        scan_frame = self.frames.get('scan')
-        if scan_frame and hasattr(scan_frame, 'on_hide'):
-            scan_frame.on_hide()
         self.auth.logout()
         self._show_login()
 

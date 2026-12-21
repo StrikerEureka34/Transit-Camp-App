@@ -81,9 +81,10 @@ Problem: setup.bat fails to install packages
 Problem: The app opens and closes immediately
   → You probably skipped Step 2. Run setup.bat first.
 
-Problem: Camera does not work
-  → Make sure your webcam is connected.
-  → Close any other apps using the camera (Zoom, Teams).
+Problem: Barcode reader does not work
+  → Scan the STRIPED barcode, not the square QR code.
+  → Scan a printed label. Many readers cannot read a screen.
+  → Unplug the reader and plug it in again.
   → You can always type the System ID manually instead.
 
 Problem: Print does not work

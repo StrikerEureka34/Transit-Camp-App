@@ -10,7 +10,8 @@ from app.ui.components.styled_widgets import (
     DatePickerEntry, TimePickerEntry,
 )
 from app.ui.components.qr_print_dialog import QRPrintDialog
-from app.utils.helpers import get_date_str, get_time_str, calculate_stay_duration
+from app.services.qr_service import QRService
+from app.utils.helpers import get_date_str, get_time_str, calculate_stay_duration, print_file
 
 
 class RegisterFrame(ctk.CTkFrame):
@@ -234,27 +235,13 @@ class RegisterFrame(ctk.CTkFrame):
         MessageBox(self.winfo_toplevel(), "Success", msg, msg_type='success')
 
         if qr_path:
-            # Auto-send to Windows print dialog
-            self._auto_print(qr_path)
+            # Open the Windows print window for the code; the preview below is the fallback
+            print_file(QRService.print_path(qr_path))
             # Also show QR preview
             self.after(400, lambda: QRPrintDialog(
                 self.winfo_toplevel(), qr_path, system_id))
 
         self._clear()
-
-    def _auto_print(self, label_path: str):
-        """Send QR label directly to Windows print dialog."""
-        import os, sys
-        if not os.path.exists(label_path):
-            return
-        try:
-            if sys.platform == 'win32':
-                os.startfile(label_path, 'print')
-            else:
-                from app.utils.helpers import open_file_external
-                open_file_external(label_path)
-        except OSError:
-            pass  # QRPrintDialog will still appear as fallback
 
     def _clear(self):
         for key, widget in self.entries.items():

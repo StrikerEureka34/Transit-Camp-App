@@ -46,6 +46,15 @@ def resource_path(relative_path: str) -> str:
     return os.path.join(base, relative_path)
 
 
+def print_file(filepath: str) -> bool:
+    """Open the Windows print window for a file. False if Windows cannot print it."""
+    try:
+        os.startfile(filepath, 'print')
+        return True
+    except (OSError, AttributeError):  # AttributeError: not on Windows
+        return False
+
+
 def open_file_external(filepath: str):
     """Open a file with the OS default application."""
     if sys.platform == 'win32':

@@ -41,43 +41,25 @@ Should show `Python 3.10.x` or higher.
 - If specific package fails, install it individually:
   ```
   pip install customtkinter
-  pip install opencv-python
-  pip install pyzbar
   ```
 
 ---
 
-### 3. Camera / webcam not working
+### 3. Barcode reader not working
 
-**Problem:** QR scanner shows "Could not open webcam."
+**Problem:** Scanning a label does nothing on the Scan Label page.
 
 **Solutions:**
-1. **Check camera connection** – ensure webcam is plugged in
-2. **Check Windows camera privacy settings:**
-   - Settings → Privacy → Camera → Allow apps to access camera
-3. **Close other apps** using the camera (Zoom, Teams, etc.)
-4. **Try manual entry** – type the System ID instead of scanning
-5. **Alternative:** Enter System ID in the Scan QR → Manual Entry box
+1. **Scan the striped barcode**, not the square QR code – 1D laser readers cannot read QR codes
+2. **Scan a printed label** – many laser readers cannot read a screen
+3. **Old label with no stripes?** Open the soldier's details and click **Print Code**
+4. **Click the scan box** on the Scan Label page, then scan again
+5. **Test the reader in Notepad** – it should type the ID. If not, re-plug it or try another USB port
+6. **Type the System ID** by hand and press Enter
 
 ---
 
-### 4. pyzbar import error
-
-**Problem:** `ImportError: cannot import name 'pyzbar'` or DLL errors.
-
-**Solutions:**
-- Install **Visual C++ Redistributable** (2015-2022):
-  https://aka.ms/vs/17/release/vc_redist.x64.exe
-- Reinstall pyzbar:
-  ```
-  pip uninstall pyzbar
-  pip install pyzbar
-  ```
-- **Fallback:** The app will automatically use OpenCV's QR detector if pyzbar is unavailable.
-
----
-
-### 5. Application won't start / crashes immediately
+### 4. Application won't start / crashes immediately
 
 **Problem:** `run.bat` opens and closes immediately.
 
@@ -96,15 +78,16 @@ Should show `Python 3.10.x` or higher.
 
 ---
 
-### 6. QR code not printing
+### 5. Barcode not printing
 
-**Problem:** QR print button doesn't work or no dialog appears.
+**Problem:** Print Code button doesn't work or no dialog appears.
 
 **Solutions:**
 - The app uses the **Windows native print dialog** — make sure you have at least one printer configured in **Settings → Printers & Scanners**
 - If Windows asks "How do you want to open this file?", choose **Windows Photo Viewer** or **Photos**, then print from there
-- QR images are stored in `data\qr_codes\` — you can open and print them manually
-- If `os.startfile` fails, the app falls back to a preview dialog with Open/Print buttons
+- If the only printer listed is **Microsoft Print to PDF**, no real printer is installed yet
+- Print images (`..._print.png`) are stored in `data\qr_codes\` — you can open and print them manually
+- If `os.startfile` fails, the app shows a print error; use **Show Code → Open File** instead
 
 **Auto-print on registration:**
 - After registering a soldier, the print dialog opens automatically
@@ -112,7 +95,7 @@ Should show `Python 3.10.x` or higher.
 
 ---
 
-### 7. "Login failed" with correct credentials
+### 6. "Login failed" with correct credentials
 
 **Problem:** Can't log in even with admin/admin@123.
 
@@ -126,7 +109,7 @@ Should show `Python 3.10.x` or higher.
 
 ---
 
-### 8. Backup restore fails
+### 7. Backup restore fails
 
 **Problem:** Error when restoring from backup.
 
@@ -137,7 +120,7 @@ Should show `Python 3.10.x` or higher.
 
 ---
 
-### 9. Excel export fails
+### 8. Excel export fails
 
 **Problem:** Error during Excel export.
 
@@ -149,7 +132,7 @@ pip install openpyxl
 
 ---
 
-### 10. Screen looks small / fonts too small
+### 9. Screen looks small / fonts too small
 
 **Problem:** UI elements are tiny on high-DPI displays.
 
@@ -160,7 +143,7 @@ pip install openpyxl
 
 ---
 
-### 11. Date/time pickers not working
+### 10. Date/time pickers not working
 
 **Problem:** Calendar dropdown or time spinner doesn't appear.
 
@@ -172,7 +155,7 @@ pip install openpyxl
 
 ---
 
-### 12. ZIP export fails or is empty
+### 11. ZIP export fails or is empty
 
 **Problem:** Export ZIP button doesn't produce a file, or the ZIP is empty.
 
@@ -184,7 +167,7 @@ pip install openpyxl
 
 ---
 
-### 13. "← Back" on scan page resets instead of going back
+### 12. "← Back" on scan page resets instead of going back
 
 **This is by design.** The Back button in the scan page works in two stages:
 1. **First click:** If scan results are showing, it clears them and resets the scan page
