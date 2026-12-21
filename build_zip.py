@@ -39,6 +39,7 @@ EXCLUDE_DIRS = {
 EXCLUDE_FILES = {
     ZIP_NAME,                  # don't include ourselves
     "build_zip.py",            # this script itself
+    "demo_data.py",
     ".gitignore",
     ".env",
     "transit_camp.db",
