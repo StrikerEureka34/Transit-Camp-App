@@ -1,8 +1,9 @@
-"""Everyday use: navigation, search, pop-ups and small windows."""
-import customtkinter as ctk
+"""Everyday use: scanning, search, moving around, pop-ups, small windows and the two views."""
+import time
 
 from tests import soldier
 from tests.ui import UITest
+from app.config import COLORS
 from app.ui.components.styled_widgets import ConfirmDialog, MessageBox
 
 
@@ -11,95 +12,164 @@ class EverydayUse(UITest):
         super().setUp()
         self.sid = self.svc.register_soldier(soldier(name='Ram Kumar'))[2]
         self.login()
+        self.home = self.app.frames['home']
 
     def scan(self, text):
-        scan = self.frame('scan')
-        scan.manual_entry.insert(0, text)
-        scan._manual_lookup()
+        """Type like a USB reader: letter by letter, without Enter."""
+        self.frame('home')
+        for letter in text:
+            self.home.code.insert('end', letter)
+            self.home.code._entry.event_generate('<KeyRelease>', keysym='a')
         self.pump()
-        return scan
 
-    def test_back_from_details_retraces_the_steps(self):
-        self.click(self.scan(self.sid), 'View Details')
+    # ── The one box ───────────────────────────────────────────────────────
+
+    def test_scan_opens_the_page_of_someone_in_camp(self):
+        self.scan(self.sid)
+        self.assertEqual(self.app._current_frame, 'detail')
+        self.assertIn('Sep Ram Kumar', self.texts(self.app))
+
+    def test_scan_opens_an_arrival_for_someone_who_left(self):
+        self.svc.mark_left(1)
+        self.scan(self.sid)
+        self.assertEqual(self.app._current_frame, 'arrival')
+        arrival = self.app.frames['arrival']
+        self.assertEqual(arrival.fields.boxes['bed_no'].get(), '1')
+        arrival.fields.boxes['bed_no']._entry.event_generate('<Return>')     # Enter is enough
+        self.pump()
+        self.assertEqual(self.app._current_frame, 'home')
+        self.assertEqual([v['bed_no'] for v in self.svc.in_camp()], ['1'])
+        self.assertIn('Sep Ram Kumar is in camp. Bed 1.', self.texts(self.app))
+
+    def test_other_text_goes_to_the_likely_place(self):
+        self.assertIn('No record', self.app.open_code('TC-209901-00001'))
+        self.assertEqual(self.app._current_frame, 'home')
+        self.app.open_code('7654321B')
+        self.assertEqual(self.app._current_frame, 'register')
+        self.assertEqual(self.app.frames['register'].details.boxes['army_no'].get(), '7654321B')
+        self.app.open_code('ram')
+        self.pump()
+        self.assertEqual(self.app._current_frame, 'search')
+        self.assertIn('Ram Kumar', self.texts(self.app.frames['search']))
+
+    # ── Moving around ─────────────────────────────────────────────────────
+
+    def test_back_retraces_the_steps(self):
+        self.frame('search')
+        self.click(self.app.frames['search'], 'Open')
         seen = [self.app._current_frame]
-        for _ in range(3):
-            frame = self.app.frames[self.app._current_frame]
-            if self.app._current_frame != 'dashboard':
-                self.click(frame, 'Back')
-            seen.append(self.app._current_frame)
-        self.assertEqual(seen, ['detail', 'scan', 'dashboard', 'dashboard'])
+        self.click(self.app.frames['detail'], 'Back')
+        self.assertEqual(seen + [self.app._current_frame], ['detail', 'search'])
 
-    def search(self, text):
+    def test_search_works_while_typing_and_shows_changes_when_you_come_back(self):
         search = self.frame('search')
-        search.search_entry.delete(0, 'end')
-        search.search_entry.insert(0, text)
-        search._do_search()
+        search.box.insert(0, 'zzz')
+        search.box._entry.event_generate('<KeyRelease>', keysym='z')
+        self.pump(0.5)
+        self.assertIn('Nobody found.', self.texts(search))
+        search.search('1234567-a')
+        search.refresh()
         self.pump()
-        return search
-
-    def test_search_shows_changes_when_you_come_back(self):
-        search = self.search('ram')
-        self.click(search, 'View')
+        self.click(search, 'Open')
         self.svc.update_soldier(1, {'name': 'Ram Singh'})
         self.app.go_back()
         self.pump()
         self.assertIn('Ram Singh', self.texts(search))
         self.assertNotIn('Ram Kumar', self.texts(search))
 
-    def test_search_buttons_stay_visible_in_a_small_window(self):
-        self.svc.update_soldier(1, {'name': 'A Very Long Name Indeed That Goes On And On',
-                                    'fmn': 'Some Very Long Formation Name'})
-        self.app.geometry('1024x700+-4000+0')
-        search = self.search('very')
-        self.pump(0.4)
-        for text in ('Search', 'Show All', 'Export ZIP', 'View'):
-            with self.subTest(text):
-                self.assertTrue(self.visible(self.button(search, text), self.app))
-
     def test_half_filled_form_keeps_its_dates(self):
         form = self.frame('register')
-        form.entries['name'].insert(0, 'Half Done')
-        for key, value in (('reporting_date', '01-12-2026'), ('reporting_time', '0800')):
-            form.entries[key].delete(0, 'end')
-            form.entries[key].insert(0, value)
+        form.details.boxes['name'].insert(0, 'Half Done')
+        form.visit.boxes['reporting_date'].set('01-12-2025')
         self.frame('search')
         self.frame('register')
-        self.assertEqual((form.entries['name'].get(), form.entries['reporting_date'].get(),
-                          form.entries['reporting_time'].get()), ('Half Done', '01-12-2026', '0800'))
+        self.assertEqual((form.details.boxes['name'].get(), form.visit.boxes['reporting_date'].get()),
+                         ('Half Done', '01-12-2025'))
 
     def test_empty_form_gets_the_current_date(self):
         form = self.frame('register')
-        form.entries['reporting_date'].delete(0, 'end')
-        form.entries['reporting_date'].insert(0, '01-12-2020')     # left open since then
+        form.visit.boxes['reporting_date'].set('01-12-2020')     # left open since then
         self.frame('search')
         self.frame('register')
-        self.assertNotEqual(form.entries['reporting_date'].get(), '01-12-2020')
+        self.assertNotEqual(form.visit.boxes['reporting_date'].get(), '01-12-2020')
 
-    def test_long_messages_keep_their_ok_button(self):
-        self.search('ram')._export_zip()
+    def test_every_screen_opens(self):
+        for name in ('register', 'search', 'admin', 'backup', 'home'):
+            self.assertTrue(self.frame(name).winfo_ismapped(), name)
+        for tab in ('Beds', 'Activity', 'Export', 'Users'):
+            self.frame('admin').tabs.set(f'  {tab}  ')
+            self.pump()
+
+    # ── Pop-ups and small windows ─────────────────────────────────────────
+
+    def test_buttons_stay_visible_in_a_small_window(self):
+        self.svc.update_soldier(1, {'name': 'A Very Long Name Indeed That Goes On And On',
+                                    'fmn': 'Some Very Long Formation Name'})
+        self.app.geometry('1024x700+-4000+0')
+        for name, texts in (('home', ('Open', 'Mark left')), ('search', ('Export', 'Open')),
+                            ('register', ('Register', 'Clear')), ('backup', ('Restore from',)), ('admin', ('Add user',))):
+            screen = self.frame(name)
+            self.app.notify('A message is showing')
+            self.pump(0.4)
+            for text in texts:
+                with self.subTest(f'{name}: {text}'):
+                    self.assertTrue(self.visible(self.button(screen, text), self.app._content))
+
+    def test_long_messages_keep_their_buttons(self):
+        MessageBox(self.app, 'Problem', 'A file name that goes on and on.zip ' * 12)
         self.pump(0.3)
         box, = self.popups(MessageBox)
         self.assertTrue(self.visible(self.button(box, 'OK'), box))
         self.message()
-        ConfirmDialog(self.app, message='Restore from a file with quite a long name.zip?\n' * 6)
+        ConfirmDialog(self.app, 'Sure?', 'Restore from a file with quite a long name.zip?\n' * 6, lambda: None)
         self.pump(0.3)
         box, = self.popups(ConfirmDialog)
         self.assertTrue(self.visible(self.button(box, 'No'), box))
 
-    def test_keyboard_closes_popups_and_focus_returns_to_the_scan_box(self):
-        scan = self.scan('TC-209901-00001')
-        box, = self.popups(MessageBox)
-        box.event_generate('<Escape>')
-        self.pump()
-        self.assertFalse(self.popups())
-        self.assertIs(self.app.focus_lastfor(), scan.manual_entry._entry)
+    def test_escape_closes_popups_and_the_scan_box_is_ready_again(self):
+        self.frame('home')
         done = []
-        box = ConfirmDialog(self.app, on_confirm=lambda: done.append(1))
+        box = ConfirmDialog(self.app, 'Sure?', 'Really?', lambda: done.append(1))
         self.pump()
         box.event_generate('<Escape>')                             # Escape must never mean Yes
         self.pump()
         self.assertEqual((done, self.popups()), ([], []))
+        self.assertIs(self.app.focus_lastfor(), self.home.code._entry)
 
-    def test_every_screen_opens(self):
-        for name in ('register', 'scan', 'search', 'admin', 'backup', 'dashboard'):
-            self.assertTrue(self.frame(name).winfo_ismapped(), name)
+    # ── Indoor and outdoor view ───────────────────────────────────────────
+
+    def test_changing_the_view_keeps_what_was_typed_and_is_remembered(self):
+        form = self.frame('register')
+        form.details.boxes['name'].insert(0, 'Half Done')
+        self.click(self.app, 'Outdoor view')
+        self.assertEqual(form.details.boxes['name'].get(), 'Half Done')
+        self.frame('home')
+        self.assertEqual(self.home.table._head.cget('bg'), COLORS['paper'][1])
+        self.app._logout()
+        self.login()
+        self.button(self.app, 'Indoor view')
+        self.click(self.app, 'Indoor view')
+        self.assertEqual(self.app.frames['home'].table._head.cget('bg'), COLORS['paper'][0])
+
+    def test_text_is_readable_in_both_views(self):
+        def light(color):
+            parts = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            r, g, b = (p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        pairs = [(text, back) for text in ('ink', 'quiet', 'green', 'amber', 'red') for back in ('page', 'paper')]
+        pairs += [('bar_text', 'bar'), ('bar_text', 'bar_hover'), ('on_green', 'green'), ('ink', 'hover')]
+        for view, least in ((0, 4.5), (1, 7)):       # the usual accessibility limits, stricter outdoors
+            for text, back in pairs:
+                a, b = sorted((light(COLORS[text][view]), light(COLORS[back][view])))
+                self.assertGreaterEqual((b + 0.05) / (a + 0.05), least, (view, text, back))
+
+    def test_a_full_camp_still_opens_quickly(self):
+        for i in range(100):
+            self.svc.db.create_soldier({'army_no': f'{i}X', 'rank': 'Sep', 'name': 'Many Men'},
+                                       {'reporting_date': '20-12-2025', 'reporting_time': '08:00'})
+        start = time.time()
+        self.app._switch_to('home')
+        self.app.update()
+        self.assertLess(time.time() - start, 3)
+        self.assertEqual(self.texts(self.home).count('Many Men'), 100)

@@ -1,6 +1,7 @@
 """Drives the real app window, placed off-screen so it does not get in the way."""
 import os
 import time
+import tkinter
 import unittest
 
 import customtkinter as ctk
@@ -65,7 +66,7 @@ class UITest(unittest.TestCase):
             yield from UITest.walk(child)
 
     def texts(self, widget):
-        return [w.cget('text') for w in self.walk(widget) if isinstance(w, ctk.CTkLabel)]
+        return [w.cget('text') for w in self.walk(widget) if isinstance(w, tkinter.Label)]
 
     def button(self, widget, text):
         found = [w for w in self.walk(widget)

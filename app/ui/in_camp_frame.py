@@ -1,0 +1,95 @@
+"""
+Home screen: who is in camp now, and one box for every arrival and departure.
+"""
+import re
+
+import customtkinter as ctk
+
+from app.config import COLORS
+from app.services.soldier_service import SoldierService, bed_key
+from app.ui.components.styled_widgets import Table, make_button, make_entry, make_label, make_title
+from app.utils.helpers import short_date
+
+
+def expected_cell(visit: dict):
+    """How the expected date reads in a list: plain, due today or overdue."""
+    late = visit['late']
+    if late is None:
+        return "Not set", COLORS['quiet']
+    if late > 0:
+        return f"Overdue {late} day{'s' * (late != 1)}", COLORS['red']
+    if late == 0:
+        return "Due today", COLORS['amber']
+    return short_date(visit['expected_date'])
+
+
+def summary(visits: list[dict], beds: dict) -> str:
+    late = [v['late'] for v in visits if v['late'] is not None]
+    overdue, today = sum(n > 0 for n in late), late.count(0)
+    parts = [f"{len(visits)} {'person' if len(visits) == 1 else 'people'}."]
+    if beds['total']:
+        parts.append(f"{beds['free']} of {beds['total']} beds free.")
+    due = [f"{n} {word}" for n, word in ((overdue, "overdue"), (today, "due today")) if n]
+    if due:
+        parts.append(", ".join(due) + ".")
+    return "  ".join(parts)
+
+
+class InCampFrame(ctk.CTkFrame):
+    def __init__(self, parent, app_controller):
+        super().__init__(parent, fg_color='transparent')
+        self.ctrl = app_controller
+
+        top = ctk.CTkFrame(self, fg_color='transparent')
+        top.pack(fill='x')
+        left = ctk.CTkFrame(top, fg_color='transparent')
+        left.pack(side='left', anchor='n')
+        make_title(left, "In camp now").pack(anchor='w')
+        self.summary = make_label(left, "", color=COLORS['quiet'])
+        self.summary.pack(anchor='w')
+
+        right = ctk.CTkFrame(top, fg_color='transparent')
+        right.pack(side='right', anchor='n')
+        make_label(right, "Scan a label or type an Army No", size=14, bold=True).pack(anchor='w')
+        row = ctk.CTkFrame(right, fg_color='transparent')
+        row.pack(anchor='w', pady=(2, 0))
+        self.code = make_entry(row, width=300)
+        self.code.pack(side='left')
+        self.code.bind('<KeyRelease>', self._on_key)
+        make_button(row, "Open", self.open_code, main=True, width=80, height=42).pack(side='left', padx=(8, 0))
+        self.problem = make_label(right, "", size=14, color=COLORS['red'])
+        self.problem.pack(anchor='w')
+
+        self.table = Table(self, [("Bed", 9), ("Rank", 7), ("Name", 26), ("Unit", 16), ("Arrived", 14),
+                                  ("Days", 6), ("Expected to leave", 16)],
+                           bold=2, buttons_width=100, empty="Nobody is in camp.")
+        self.table.pack(fill='both', expand=True, pady=(8, 0))
+
+    def _on_key(self, event):
+        """Open on Enter, or as soon as a full label is in the box: a USB reader types
+        like a keyboard, and many do not send Enter."""
+        text = self.code.get().strip()
+        if re.search(r'TC-\d{6}-\d{5}$', text, re.IGNORECASE) or (text and event.keysym == 'Return'):
+            self.open_code()
+
+    def open_code(self):
+        text = self.code.get().strip()
+        self.code.delete(0, 'end')          # ready for the next scan
+        if text:
+            self.problem.configure(text=self.ctrl.open_code(text))
+
+    def refresh(self):
+        svc = SoldierService()
+        visits = svc.in_camp()
+        self.summary.configure(text=summary(visits, svc.beds()))
+        self.problem.configure(text="")
+        self.table.show([{
+            'cells': [(f"{v['bed_no']} shared", COLORS['amber']) if v['shared']
+                      else v['bed_no'] if bed_key(v['bed_no']) else ("No bed", COLORS['quiet']),
+                      v['rank'], v['name'], v['fmn'] or '',
+                      f"{short_date(v['reporting_date'])}  {v['reporting_time']}",
+                      '' if v['days'] is None else v['days'], expected_cell(v)],
+            'open': lambda sid=v['system_id']: self.ctrl.show_soldier_detail(sid),
+            'buttons': [("Mark left", lambda v=v: self.ctrl.mark_left(v['id'], f"{v['rank']} {v['name']}"))],
+        } for v in visits])
+        self.code.focus_set()

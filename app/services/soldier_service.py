@@ -8,7 +8,7 @@ from itertools import count
 
 from app.database.db_manager import DatabaseManager
 from app.services.qr_service import QRService
-from app.utils.helpers import calculate_stay_duration, days_between, parse_date
+from app.utils.helpers import calculate_stay_duration, days_between, parse_date, short_date
 from app.utils.validators import (
     normalise_army_no, normalise_date, normalise_time,
     validate_army_no, validate_name, validate_mobile,
@@ -117,7 +117,7 @@ class SoldierService:
             self.regenerate_qr(system_id)
         except Exception as e:   # the record is safe; the label can be redrawn any time
             msg += (f"\n\nThe label could not be created ({e}).\n"
-                    "Use Show Code on their page to try again.")
+                    "Use Show label on their page to try again.")
         return True, msg, system_id
 
     # ── Retrieval ─────────────────────────────────────────────────────────
@@ -131,8 +131,13 @@ class SoldierService:
     def get_visits(self, soldier_id: int) -> list[dict]:
         return self.db.get_visits_for_soldier(soldier_id)
 
-    def search(self, query: str, field: str = 'all') -> list[dict]:
-        return self.db.search_soldiers(query, field)
+    def search(self, query: str) -> list[dict]:
+        return self.db.search_soldiers(query)
+
+    def whereabouts(self) -> dict[int, str]:
+        """{soldier id: 'In camp, bed 7' or 'Left 05 Aug'}"""
+        return {v['soldier_id']: "In camp" + (f", bed {v['bed_no']}" if v['bed_no'] else "") if is_open(v)
+                else f"Left {short_date(v['despatch_date'])}" for v in self.db.get_last_visits()}
 
     def get_all(self) -> list[dict]:
         return self.db.get_all_soldiers()
@@ -261,12 +266,3 @@ class SoldierService:
         qr_path = self.qr.generate_qr(system_id, soldier)
         self.db.update_soldier_qr_path(system_id, qr_path)
         return qr_path
-
-    # ── Stats ─────────────────────────────────────────────────────────────
-
-    def get_stats(self) -> dict:
-        return {
-            'total_soldiers': self.db.get_soldier_count(),
-            'today_visits': self.db.get_today_visit_count(),
-            'total_visits': self.db.get_total_visit_count(),
-        }

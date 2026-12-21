@@ -12,7 +12,6 @@ if _root not in sys.path:
 import customtkinter as ctk
 
 # ── Theme ─────────────────────────────────────────────────────────────────────
-ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("green")
 
 

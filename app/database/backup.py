@@ -50,9 +50,17 @@ def list_backups() -> list[dict]:
                 'name': name,
                 'path': path,
                 'size': f"{size_kb:.1f} KB",
-                'date': name.replace('backup_', '').replace('.zip', ''),
+                'date': _when_made(name),
             })
     return backups
+
+
+def _when_made(name: str) -> str:
+    """backup_20261221_224905.zip -> 21 Dec 2026, 22:49"""
+    try:
+        return datetime.strptime(name[7:22], '%Y%m%d_%H%M%S').strftime('%d %b %Y, %H:%M')
+    except ValueError:
+        return name
 
 
 def _check_backup(db_path: str, key_path: str):

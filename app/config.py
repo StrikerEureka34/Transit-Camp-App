@@ -29,29 +29,29 @@ WINDOW_HEIGHT = 768
 MIN_WIDTH = 1024
 MIN_HEIGHT = 700
 
-# ── Theme / Colors ────────────────────────────────────────────────────────────
+# ── Look ──────────────────────────────────────────────────────────────────────
+# (indoor, outdoor). Indoor is soft on the eyes; outdoor has the strongest contrast, for sunlight.
+# CustomTkinter swaps the two by itself: indoor is its "light" mode, outdoor its "dark" mode.
+# Green marks the main action, amber means due today, red means overdue or wrong.
 COLORS = {
-    'bg_primary':      '#1B2B1B',
-    'bg_secondary':    '#243324',
-    'bg_card':         '#2D3F2D',
-    'bg_input':        '#1E2E1E',
-    'accent':          '#C8A951',
-    'accent_hover':    '#D4B96A',
-    'text_primary':    '#F0EDE3',
-    'text_secondary':  '#9DAF91',
-    'success':         '#4CAF50',
-    'warning':         '#FF9800',
-    'error':           '#E53935',
-    'info':            '#42A5F5',
-    'border':          '#3A5A3A',
-    'btn_primary':     '#4A6B2A',
-    'btn_hover':       '#5C8236',
-    'sidebar_bg':      '#162216',
-    'sidebar_active':  '#2D5A1E',
-    'header_bg':       '#0F1A0F',
-    'table_row_alt':   '#253525',
-    'table_header':    '#1A301A',
+    'page':       ('#EDF0E8', '#FFFFFF'),
+    'paper':      ('#F9FAF6', '#FFFFFF'),
+    'ink':        ('#2B332D', '#000000'),
+    'quiet':      ('#59645B', '#262626'),
+    'line':       ('#D2D9CE', '#808080'),
+    'line_dark':  ('#96A297', '#000000'),
+    'green':      ('#437353', '#0A4520'),
+    'green_dark': ('#365E43', '#052B13'),
+    'on_green':   ('#FFFFFF', '#FFFFFF'),
+    'bar':        ('#D3DED0', '#0A2414'),
+    'bar_hover':  ('#C3D1BF', '#24452F'),
+    'bar_text':   ('#2B332D', '#FFFFFF'),
+    'hover':      ('#E1E7DC', '#D5E0D4'),
+    'amber':      ('#80540A', '#5C3600'),
+    'red':        ('#A2382C', '#8F0000'),
 }
+FONT_FAMILY = 'Segoe UI'
+FONT_HEADING = 'Bahnschrift'    # both come with Windows 10 and 11
 
 # ── Military Data ─────────────────────────────────────────────────────────────
 RANKS = [
@@ -65,11 +65,3 @@ DISPATCH_MODES = ['Civ Flight', 'Charter', 'Airbus', 'Cvy']
 # ── Default Admin ─────────────────────────────────────────────────────────────
 DEFAULT_ADMIN_USER = 'admin'
 DEFAULT_ADMIN_PASS = 'admin@123'
-
-# ── Font Configuration ────────────────────────────────────────────────────────
-FONT_FAMILY = 'Segoe UI'
-FONT_SIZE_SM = 12
-FONT_SIZE_MD = 14
-FONT_SIZE_LG = 18
-FONT_SIZE_XL = 24
-FONT_SIZE_TITLE = 32

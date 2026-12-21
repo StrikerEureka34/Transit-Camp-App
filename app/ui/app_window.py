@@ -1,222 +1,58 @@
 """
-Main Application Window – sidebar navigation + content area.
+Main window: menu along the top, one screen below it, and a message strip.
 """
+import re
+
 import customtkinter as ctk
 
-from app.config import (
-    COLORS, APP_NAME, APP_VERSION,
-    WINDOW_WIDTH, WINDOW_HEIGHT, MIN_WIDTH, MIN_HEIGHT,
-    FONT_FAMILY,
-)
+from app.config import APP_NAME, COLORS, FONT_FAMILY, MIN_HEIGHT, MIN_WIDTH, WINDOW_HEIGHT, WINDOW_WIDTH
 from app.services.auth_service import AuthService
-
+from app.services.soldier_service import SoldierService
+from app.ui.admin_frame import AdminFrame
+from app.ui.arrival_frame import ArrivalFrame
+from app.ui.backup_frame import BackupFrame
+from app.ui.components.forms import EditVisit
+from app.ui.components.styled_widgets import MessageBox, make_label
+from app.ui.in_camp_frame import InCampFrame
 from app.ui.login_frame import LoginFrame, NewPasswordFrame
-from app.ui.dashboard_frame import DashboardFrame
 from app.ui.register_frame import RegisterFrame
-from app.ui.scan_frame import ScanFrame
 from app.ui.search_frame import SearchFrame
 from app.ui.soldier_detail_frame import SoldierDetailFrame
-from app.ui.admin_frame import AdminFrame
-from app.ui.backup_frame import BackupFrame
-from app.ui.components.styled_widgets import make_label, make_button, ConfirmDialog, MessageBox
 
 
 class AppWindow(ctk.CTk):
-    """Root window that hosts login and post-login layout."""
-
     def __init__(self):
         super().__init__()
         self.title(APP_NAME)
         self.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}")
         self.minsize(MIN_WIDTH, MIN_HEIGHT)
-        self.configure(fg_color=COLORS['bg_primary'])
-
-        # ── Services ──────────────────────────────────────────────────────
+        self.configure(fg_color=COLORS['page'])
         self.auth = AuthService()
-
-        # ── State ─────────────────────────────────────────────────────────
+        self._set_view(self.auth.db.get_setting('view', 'indoor'))
         self.frames: dict[str, ctk.CTkFrame] = {}
         self._current_frame: str | None = None
-        self._nav_history: list[str] = []          # navigation stack
-        self._sidebar: ctk.CTkFrame | None = None
-        self._content: ctk.CTkFrame | None = None
-        self._status_bar: ctk.CTkFrame | None = None
+        self._nav_history: list[str] = []
         self._nav_buttons: dict[str, ctk.CTkButton] = {}
-
-        # ── Start with Login ──────────────────────────────────────────────
+        self._notice = self._notice_job = None
         self._show_login()
 
-    # ══════════════════════════════════════════════════════════════════════
-    #  LOGIN
-    # ══════════════════════════════════════════════════════════════════════
+    # ── Login ─────────────────────────────────────────────────────────────
 
     def _show_login(self):
         self._clear_all()
-        login = LoginFrame(self, self.auth, self._on_login_success)
-        login.pack(fill='both', expand=True)
-        self.frames['login'] = login
+        self.frames['login'] = LoginFrame(self, self.auth, self._on_login_success)
+        self.frames['login'].pack(fill='both', expand=True)
 
     def _on_login_success(self):
         self._clear_all()
         if self.auth.must_change_password:
-            frame = NewPasswordFrame(self, self.auth, self._on_login_success)
-            frame.pack(fill='both', expand=True)
-            self.frames['new_password'] = frame
+            self.frames['new_password'] = NewPasswordFrame(self, self.auth, self._on_login_success)
+            self.frames['new_password'].pack(fill='both', expand=True)
             return
         self._build_main_layout()
-        self.show_frame('dashboard')
-
-    # ══════════════════════════════════════════════════════════════════════
-    #  MAIN LAYOUT
-    # ══════════════════════════════════════════════════════════════════════
-
-    def _build_main_layout(self):
-        # ── Top status bar ────────────────────────────────────────────────
-        self._status_bar = ctk.CTkFrame(self, fg_color=COLORS['header_bg'],
-                                        height=36, corner_radius=0)
-        self._status_bar.pack(fill='x', side='top')
-        self._status_bar.pack_propagate(False)
-
-        make_label(self._status_bar, f"v{APP_VERSION}",
-                   size=11, color=COLORS['text_secondary']).pack(side='left', padx=15)
-
-        self._user_label = make_label(
-            self._status_bar,
-            f"👤 {self.auth.username}  |  Role: {self.auth.current_user.get('role', '')}",
-            size=11, color=COLORS['text_secondary'],
-        )
-        self._user_label.pack(side='right', padx=15)
-
-        logout_btn = ctk.CTkButton(
-            self._status_bar, text="Logout", width=70, height=26,
-            font=ctk.CTkFont(size=11), corner_radius=5,
-            fg_color=COLORS['error'], hover_color='#C0392B',
-            command=self._logout,
-        )
-        logout_btn.pack(side='right', padx=5)
-
-        # ── Body: Sidebar + Content ──────────────────────────────────────
-        body = ctk.CTkFrame(self, fg_color='transparent')
-        body.pack(fill='both', expand=True)
-
-        # Sidebar
-        self._sidebar = ctk.CTkFrame(body, width=220, fg_color=COLORS['sidebar_bg'],
-                                     corner_radius=0)
-        self._sidebar.pack(side='left', fill='y')
-        self._sidebar.pack_propagate(False)
-
-        # App title in sidebar
-        title_frame = ctk.CTkFrame(self._sidebar, fg_color='transparent')
-        title_frame.pack(fill='x', pady=(20, 25))
-        make_label(title_frame, "TRANSIT CAMP", size=16, bold=True,
-                   color=COLORS['accent']).pack()
-        make_label(title_frame, "Management System", size=11,
-                   color=COLORS['text_secondary']).pack()
-
-        # Navigation buttons
-        nav_items = [
-            ('dashboard', '📊  Dashboard'),
-            ('register',  '➕  Register'),
-            ('scan',      '🏷  Scan Label'),
-            ('search',    '🔍  Search'),
-        ]
-        if self.auth.is_admin:
-            nav_items += [('admin', '⚙  Admin'), ('backup', '💾  Backup')]
-
-        self._nav_buttons = {}
-        for key, text in nav_items:
-            btn = ctk.CTkButton(
-                self._sidebar, text=text, anchor='w',
-                width=200, height=44,
-                font=ctk.CTkFont(family=FONT_FAMILY, size=14, weight='bold'),
-                corner_radius=8,
-                fg_color='transparent',
-                hover_color=COLORS['bg_card'],
-                text_color=COLORS['text_primary'],
-                text_color_disabled=COLORS['text_secondary'],
-                command=lambda k=key: self.show_frame(k),
-            )
-            btn.pack(pady=3, padx=10)
-            self._nav_buttons[key] = btn
-
-        # Content area
-        self._content = ctk.CTkFrame(body, fg_color=COLORS['bg_primary'], corner_radius=0)
-        self._content.pack(side='left', fill='both', expand=True)
-
-        # ── Create all frames ─────────────────────────────────────────────
-        self.frames['dashboard'] = DashboardFrame(self._content, self)
-        self.frames['register'] = RegisterFrame(self._content, self)
-        self.frames['scan'] = ScanFrame(self._content, self)
-        self.frames['search'] = SearchFrame(self._content, self)
-        self.frames['detail'] = SoldierDetailFrame(self._content, self)
-        if self.auth.is_admin:
-            self.frames['admin'] = AdminFrame(self._content, self)
-            self.frames['backup'] = BackupFrame(self._content, self)
-
-    # ══════════════════════════════════════════════════════════════════════
-    #  NAVIGATION
-    # ══════════════════════════════════════════════════════════════════════
-
-    def show_frame(self, name: str):
-        """Switch the visible content frame and push history."""
-        if self._current_frame == name or name not in self.frames:
-            return
-        # Push current onto history stack
-        if self._current_frame and self._current_frame != name:
-            self._nav_history.append(self._current_frame)
-
-        self._switch_to(name)
-
-    def go_back(self):
-        """Navigate to the previous frame in history."""
-        if self._nav_history:
-            prev = self._nav_history.pop()
-            self._switch_to(prev)
-        else:
-            self._switch_to('dashboard')
-
-    def _switch_to(self, name: str):
-        """Internal: swap visible frame without affecting history."""
-        # Hide current
-        if self._current_frame and self._current_frame in self.frames:
-            old_frame = self.frames[self._current_frame]
-            old_frame.pack_forget()
-
-        # Show new
-        frame = self.frames[name]
-        frame.pack(fill='both', expand=True)
-        self._current_frame = name
-
-        # Refresh if method exists
-        if hasattr(frame, 'refresh'):
-            frame.refresh()
-
-        # Update sidebar highlight
-        for key, btn in self._nav_buttons.items():
-            if key == name:
-                btn.configure(fg_color=COLORS['sidebar_active'],
-                              text_color=COLORS['accent'])
-            else:
-                btn.configure(fg_color='transparent',
-                              text_color=COLORS['text_primary'])
-
-    def show_soldier_detail(self, system_id: str):
-        """Open a soldier's page. Back returns to wherever this was opened from."""
-        self.frames['detail'].load_soldier(system_id)
-        self.show_frame('detail')
-
-    # ══════════════════════════════════════════════════════════════════════
-    #  LOGOUT
-    # ══════════════════════════════════════════════════════════════════════
+        self.show_frame('home')
 
     def _logout(self):
-        ConfirmDialog(
-            self, title="Logout",
-            message="Are you sure you want to logout?",
-            on_confirm=self._do_logout,
-        )
-
-    def _do_logout(self):
         self.auth.logout()
         self._show_login()
 
@@ -228,22 +64,173 @@ class AppWindow(ctk.CTk):
         DatabaseManager._instance = EncryptionManager._instance = None
         self.auth = AuthService()
         self._show_login()
-        MessageBox(self, "Restore Complete",
-                   "The backup has been restored.\nPlease log in with a user from that backup.",
-                   msg_type='success')
+        MessageBox(self, "Backup restored", "Please log in with a user from that backup.")
 
-    # ══════════════════════════════════════════════════════════════════════
-    #  HELPERS
-    # ══════════════════════════════════════════════════════════════════════
+    # ── Indoor and outdoor view ───────────────────────────────────────────
+
+    def _set_view(self, view: str):
+        self._view = view
+        ctk.set_appearance_mode('dark' if view == 'outdoor' else 'light')   # see COLORS
+
+    def _switch_view(self):
+        self._set_view('indoor' if self._view == 'outdoor' else 'outdoor')
+        self.auth.db.set_setting('view', self._view)
+        self._view_button.configure(text=self._other_view())
+
+    def _other_view(self) -> str:
+        return "Indoor view" if self._view == 'outdoor' else "Outdoor view"
+
+    # ── Layout ────────────────────────────────────────────────────────────
+
+    def _build_main_layout(self):
+        bar = ctk.CTkFrame(self, fg_color=COLORS['bar'], corner_radius=0, height=54)
+        bar.pack(fill='x')
+        bar.pack_propagate(False)
+        make_label(bar, "Transit Camp", size=20, heading=True, color=COLORS['bar_text']).pack(side='left', padx=(28, 26))
+        self._bar_button(bar, "Log out", self._logout).pack(side='right', padx=(0, 18))
+        make_label(bar, self.auth.username, size=14, color=COLORS['bar_text']).pack(side='right', padx=(0, 6))
+
+        self._view_button = self._bar_button(bar, self._other_view(), self._switch_view)
+        self._view_button.pack(side='right', padx=(0, 10))
+
+        self._content = ctk.CTkFrame(self, fg_color='transparent')
+        self._content.pack(fill='both', expand=True, padx=28, pady=18)
+
+        screens = [('home', "In camp", InCampFrame), ('register', "Register", RegisterFrame),
+                   ('search', "Search", SearchFrame)]
+        if self.auth.is_admin:
+            screens += [('admin', "Admin", AdminFrame), ('backup', "Backup", BackupFrame)]
+        for name, title, frame in screens:
+            self._nav_buttons[name] = self._bar_button(bar, title, lambda n=name: self.show_frame(n))
+            self._nav_buttons[name].pack(side='left')
+            self.frames[name] = frame(self._content, self)
+        self.frames['arrival'] = ArrivalFrame(self._content, self)
+        self.frames['detail'] = SoldierDetailFrame(self._content, self)
+
+    @staticmethod
+    def _bar_button(bar, text, command):
+        font = ctk.CTkFont(FONT_FAMILY, 15)
+        return ctk.CTkButton(bar, text=text, command=command, font=font, corner_radius=0, height=54,
+                             width=font.measure(text) + 30, fg_color=COLORS['bar'],
+                             hover_color=COLORS['bar_hover'], text_color=COLORS['bar_text'])
 
     def _clear_all(self):
-        """Remove every widget from the root window."""
+        self._hide_notice()
         for w in self.winfo_children():
             w.destroy()
         self.frames.clear()
+        self._nav_buttons.clear()
+        self._nav_history.clear()
         self._current_frame = None
-        self._nav_history.clear() if hasattr(self, '_nav_history') else None
-        self._sidebar = None
-        self._content = None
-        self._status_bar = None
-        self._nav_buttons = {}
+
+    # ── Moving between screens ────────────────────────────────────────────
+
+    def show_frame(self, name: str):
+        if name not in self.frames or name == self._current_frame:
+            return
+        if self._current_frame:
+            self._nav_history.append(self._current_frame)
+        self._switch_to(name)
+
+    def go_back(self):
+        self._switch_to(self._nav_history.pop() if self._nav_history else 'home')
+
+    def _switch_to(self, name: str):
+        if self._current_frame:
+            self.frames[self._current_frame].pack_forget()
+        self._current_frame = name
+        self.frames[name].pack(fill='both', expand=True)
+        self.refresh()
+        if name in self._nav_buttons:       # a soldier's page keeps the menu item it was opened from
+            for key, button in self._nav_buttons.items():
+                here = key == name
+                button.configure(fg_color=COLORS['page'] if here else COLORS['bar'],
+                                 hover_color=COLORS['page'] if here else COLORS['bar_hover'],
+                                 text_color=COLORS['ink'] if here else COLORS['bar_text'])
+
+    def refresh(self):
+        """Read the visible screen's records again."""
+        self.frames[self._current_frame].refresh()
+
+    def show_soldier_detail(self, system_id: str):
+        """Open a soldier's page. Back returns to wherever this was opened from."""
+        self.frames['detail'].system_id = system_id
+        if self._current_frame == 'detail':
+            self.refresh()
+        self.show_frame('detail')
+
+    def show_arrival(self, soldier: dict):
+        self.frames['arrival'].open(soldier)
+        self.show_frame('arrival')
+
+    def open_soldier(self, soldier: dict):
+        """In camp: their page. Not in camp: they have just arrived."""
+        if SoldierService().open_visit(soldier['id']):
+            self.show_soldier_detail(soldier['system_id'])
+        else:
+            self.show_arrival(soldier)
+
+    def open_code(self, text: str) -> str:
+        """Do the likely next step for a scan or typed text. Returns a problem, or ''."""
+        soldier = SoldierService().find(text)
+        if soldier:
+            self.open_soldier(soldier)
+        elif 'TC-' in text.upper():
+            return f"No record for {text.upper()}."
+        elif re.search(r'\d', text):
+            self.show_frame('register')
+            self.frames['register'].clear(army_no=text)
+        else:
+            self.frames['search'].search(text)      # a name, most likely
+            self.show_frame('search')
+        return ''
+
+    # ── Messages and departures ───────────────────────────────────────────
+
+    def notify(self, text: str, *actions, seconds=15):
+        """Strip at the bottom that needs no answer. actions: (text, command)."""
+        self._hide_notice()
+        self._notice = ctk.CTkFrame(self, fg_color=COLORS['bar'], corner_radius=0, height=48)
+        self._notice.pack(side='bottom', fill='x', before=self._content)
+        self._notice.pack_propagate(False)
+        make_label(self._notice, text, color=COLORS['bar_text']).pack(side='left', padx=(28, 16))
+
+        def run(command):
+            self._hide_notice()
+            command()
+
+        for label, command in actions:
+            button = self._bar_button(self._notice, label, lambda c=command: run(c))
+            button.configure(font=ctk.CTkFont(FONT_FAMILY, 15, 'bold', underline=True), height=48)
+            button.pack(side='left')
+        self._bar_button(self._notice, "Close", self._hide_notice).pack(side='right', padx=(0, 18))
+        self._notice_job = self.after(seconds * 1000, self._hide_notice)
+
+    def _hide_notice(self):
+        if self._notice_job:
+            self.after_cancel(self._notice_job)
+        if self._notice:
+            self._notice.destroy()
+        self._notice = self._notice_job = None
+
+    def notify_arrival(self, soldier: dict, bed: str):
+        self.notify(f"{soldier['rank']} {soldier['name']} is in camp." + (f" Bed {bed}." if bed else ""))
+
+    def mark_left(self, visit_id: int, who: str):
+        """One click: they left now. The strip offers to undo it or add how they travelled."""
+        svc, user = SoldierService(), (self.auth.user_id, self.auth.username)
+
+        def undo():
+            done, result = svc.undo_left(visit_id, *user)
+            self.refresh()
+            self.notify(f"{who} {result}." if done else result)
+
+        def details():
+            EditVisit(self, svc.db.get_visit(visit_id), who, self.refresh)
+
+        ok, msg = svc.mark_left(visit_id, *user)
+        self.refresh()
+        if ok:
+            self.notify(f"{who} {msg}.", ("Undo", undo), ("Change time or travel", details))
+        else:
+            self.notify(msg)

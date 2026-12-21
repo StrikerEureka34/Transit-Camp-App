@@ -51,17 +51,17 @@ class AccessScreens(UITest):
     def test_operator_sees_no_admin_backup_or_export(self):
         self.auth.create_user('clerk', 'secret1', 'operator')
         self.login('clerk', 'secret1')
-        self.assertEqual(self.app._current_frame, 'dashboard')
+        self.assertEqual(self.app._current_frame, 'home')
         self.assertFalse({'admin', 'backup'} & (set(self.app.frames) | set(self.app._nav_buttons)))
         labels = [w.cget('text') for w in self.walk(self.app) if isinstance(w, ctk.CTkButton)]
         self.assertFalse([t for t in labels if 'Export' in t or 'Admin' in t or 'Backup' in t])
         self.app.show_frame('admin')                       # must not blank the window
-        self.assertEqual(self.app._current_frame, 'dashboard')
-        self.assertTrue(self.app.frames['dashboard'].winfo_ismapped())
+        self.assertEqual(self.app._current_frame, 'home')
+        self.assertTrue(self.app.frames['home'].winfo_ismapped())
 
     def test_admin_sees_everything_and_is_told_why_they_cannot_disable_themselves(self):
         self.login()
-        self.click(self.app.frames['dashboard'], 'Backup')
+        self.click(self.app, 'Backup')
         self.assertEqual(self.app._current_frame, 'backup')
         self.click(self.frame('admin'), 'Disable')
         self.assertIn('your own account', self.message())
@@ -83,8 +83,8 @@ class AccessScreens(UITest):
         for entry in (frame.first, frame.second):
             entry.delete(0, 'end'); entry.insert(0, 'camp-pass-2')
         self.click(frame, 'Save')
-        self.assertEqual(self.app._current_frame, 'dashboard')
-        self.app._do_logout()
+        self.assertEqual(self.app._current_frame, 'home')
+        self.app._logout()
         self.pump()
         self.login(password='camp-pass-2')
-        self.assertEqual(self.app._current_frame, 'dashboard')
+        self.assertEqual(self.app._current_frame, 'home')

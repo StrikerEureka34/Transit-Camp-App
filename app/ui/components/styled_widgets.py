@@ -1,94 +1,214 @@
 """
-Re-usable styled widget helpers for the military-themed UI.
+Shared building blocks, so every screen looks and behaves the same.
 """
-import calendar as _cal
+import calendar
 import tkinter
-from datetime import datetime
+from datetime import date
+from tkinter import font as tkfont
 
 import customtkinter as ctk
-from app.config import COLORS, FONT_FAMILY, FONT_SIZE_MD
+
+from app.config import COLORS, FONT_FAMILY, FONT_HEADING
+from app.utils.helpers import parse_date
+from app.utils.validators import normalise_date
 
 
-# ── Convenience Constructors ──────────────────────────────────────────────────
+# ── Text, boxes and buttons ───────────────────────────────────────────────────
 
-def make_label(parent, text, size=FONT_SIZE_MD, bold=False, color=None, **kw):
-    weight = 'bold' if bold else 'normal'
+def make_label(parent, text, size=15, bold=False, color=None, heading=False, **kw):
+    kw.setdefault('anchor', 'w')
+    kw.setdefault('justify', 'left')
     return ctk.CTkLabel(
-        parent, text=text,
-        font=ctk.CTkFont(family=FONT_FAMILY, size=size, weight=weight),
-        text_color=color or COLORS['text_primary'],
-        **kw,
-    )
+        parent, text=text, text_color=color or COLORS['ink'],
+        font=ctk.CTkFont(FONT_HEADING if heading else FONT_FAMILY, size, 'bold' if bold else 'normal'),
+        **kw)
 
 
-def make_entry(parent, placeholder='', width=280, show=None, **kw):
-    return ctk.CTkEntry(
-        parent, placeholder_text=placeholder, width=width,
-        height=40,
-        font=ctk.CTkFont(family=FONT_FAMILY, size=FONT_SIZE_MD),
-        corner_radius=6,
-        border_color=COLORS['border'],
-        fg_color=COLORS['bg_input'],
-        text_color=COLORS['text_primary'],
-        placeholder_text_color=COLORS['text_secondary'],
-        show=show,
-        **kw,
-    )
+def make_title(parent, text):
+    return make_label(parent, text, size=30, heading=True)
 
 
-def make_time_entry(parent, width=200, default='', on_change=None):
-    """24-hour time box: type 08:00 or 0800."""
-    entry = make_entry(parent, placeholder='HH:MM', width=width)
-    if default:
-        entry.insert(0, default)
-    if on_change:
-        entry.bind('<KeyRelease>', lambda e: on_change())
+def make_entry(parent, width=200, default='', **kw):
+    # No placeholder text: with one, CTkEntry can drop what a barcode reader types
+    entry = ctk.CTkEntry(
+        parent, width=width, height=42, corner_radius=4, border_width=1,
+        font=ctk.CTkFont(FONT_FAMILY, 16), fg_color=COLORS['paper'],
+        border_color=COLORS['line_dark'], text_color=COLORS['ink'], **kw)
+    entry.insert(0, default)
     return entry
 
 
-def make_button(parent, text, command=None, width=180, color=None, hover=None,
-                height=42, font_size=FONT_SIZE_MD, **kw):
-    return ctk.CTkButton(
-        parent, text=text, command=command,
-        width=width, height=height,
-        font=ctk.CTkFont(family=FONT_FAMILY, size=font_size, weight='bold'),
-        corner_radius=8,
-        fg_color=color or COLORS['btn_primary'],
-        hover_color=hover or COLORS['btn_hover'],
-        text_color='white',
-        **kw,
-    )
+def make_button(parent, text, command=None, main=False, width=120, height=40):
+    """Green for the one main action on a screen, white for the rest."""
+    look = (dict(fg_color=COLORS['green'], hover_color=COLORS['green_dark'], text_color=COLORS['on_green'])
+            if main else
+            dict(fg_color=COLORS['paper'], hover_color=COLORS['hover'], text_color=COLORS['ink'],
+                 border_width=1, border_color=COLORS['line_dark']))
+    return ctk.CTkButton(parent, text=text, command=command, width=width, height=height,
+                         corner_radius=4, font=ctk.CTkFont(FONT_FAMILY, 15, 'bold' if main else 'normal'), **look)
 
 
-def make_option_menu(parent, values, variable=None, width=280, command=None, **kw):
-    return ctk.CTkOptionMenu(
-        parent, values=values, variable=variable, command=command,
-        width=width, height=40,
-        font=ctk.CTkFont(family=FONT_FAMILY, size=FONT_SIZE_MD),
-        fg_color=COLORS['bg_input'],
-        button_color=COLORS['btn_primary'],
-        button_hover_color=COLORS['btn_hover'],
-        dropdown_fg_color=COLORS['bg_secondary'],
-        dropdown_hover_color=COLORS['btn_primary'],
-        text_color=COLORS['text_primary'],
-        corner_radius=6,
-        **kw,
-    )
+def make_link(parent, text, command):
+    return ctk.CTkButton(parent, text=text, command=command, width=10, height=28, corner_radius=4,
+                         fg_color='transparent', hover_color=COLORS['hover'], text_color=COLORS['green'],
+                         font=ctk.CTkFont(FONT_FAMILY, 15, 'bold'))
 
 
-# ── Styled Card Frame ────────────────────────────────────────────────────────
+def make_option_menu(parent, values, variable, width=200):
+    border = ctk.CTkFrame(parent, corner_radius=4, border_width=1, fg_color=COLORS['paper'],
+                          border_color=COLORS['line_dark'])
+    ctk.CTkOptionMenu(
+        border, values=values, variable=variable, width=width, height=38, corner_radius=4,
+        font=ctk.CTkFont(FONT_FAMILY, 16), dropdown_font=ctk.CTkFont(FONT_FAMILY, 15),
+        fg_color=COLORS['paper'], button_color=COLORS['hover'], button_hover_color=COLORS['line'],
+        text_color=COLORS['ink'], dropdown_fg_color=COLORS['paper'],
+        dropdown_hover_color=COLORS['hover'], dropdown_text_color=COLORS['ink']).pack(padx=2, pady=2)
+    return border
 
-class CardFrame(ctk.CTkFrame):
-    """A rounded 'card' container with subtle styling."""
-    def __init__(self, parent, **kw):
-        kw.setdefault('fg_color', COLORS['bg_card'])
-        kw.setdefault('corner_radius', 12)
-        kw.setdefault('border_width', 1)
-        kw.setdefault('border_color', COLORS['border'])
-        super().__init__(parent, **kw)
+
+def add_field(row, label, make, hint=None):
+    """Put a labelled box in a row. 'make' gets the parent and returns the box."""
+    cell = ctk.CTkFrame(row, fg_color='transparent')
+    cell.pack(side='left', padx=(0, 24), anchor='n')
+    make_label(cell, label, size=14, bold=True).pack(anchor='w', pady=(0, 2))
+    box = make(cell)
+    box.pack(anchor='w')
+    if hint is not None:
+        box.hint = make_label(cell, hint, size=13, color=COLORS['quiet'])
+        box.hint.pack(anchor='w')
+    return box
 
 
-# ── Pop-up base ──────────────────────────────────────────────────────────────
+class ScrollPage(ctk.CTkScrollableFrame):
+    """Scrolls only when the content does not fit, and hides its bar otherwise."""
+
+    def __init__(self, parent, fg_color=COLORS['page'], **kw):
+        super().__init__(parent, fg_color=fg_color, corner_radius=0,
+                         scrollbar_button_color=COLORS['line'],
+                         scrollbar_button_hover_color=COLORS['line_dark'], **kw)
+        self.bind('<Configure>', self._fit_bar, add='+')
+        self._parent_canvas.bind('<Configure>', self._fit_bar, add='+')
+
+    def _fit_bar(self, _=None):
+        if self.winfo_reqheight() > self._parent_canvas.winfo_height():
+            self._scrollbar.grid()
+        else:
+            self._scrollbar.grid_remove()
+
+
+# ── Table ─────────────────────────────────────────────────────────────────────
+
+class Table(ctk.CTkFrame):
+    """Ruled list, like a page of a register.
+
+    columns: [(title, share of the width)]. Each row passed to show() is a dict:
+      cells    text, or (text, color) to make it stand out
+      open     optional, called when the row is clicked
+      buttons  optional [(text, command)]
+    """
+
+    def __init__(self, parent, columns, bold=None, buttons_width=0, empty="Nothing here yet."):
+        super().__init__(parent, fg_color=COLORS['paper'], corner_radius=0,
+                         border_width=1, border_color=COLORS['line'])
+        self.columns, self.bold, self.buttons_width, self.empty = columns, bold, buttons_width, empty
+        self.rows: list[dict] = []
+        self._drawn_width = 0
+        self._job = None
+        # Plain tkinter inside: ten times quicker than CustomTkinter for long lists
+        self._head = tkinter.Frame(self)
+        self._head.pack(fill='x', padx=2, pady=(2, 0))
+        self._body = ScrollPage(self, fg_color=COLORS['paper'], height=100)
+        self._body.pack(fill='both', expand=True, padx=2, pady=(0, 2))
+        self._body.bind('<Configure>', self._resized, add='+')
+
+    def show(self, rows: list[dict]):
+        self.rows = rows
+        self._draw_rows()
+
+    def _set_appearance_mode(self, mode_string):
+        super()._set_appearance_mode(mode_string)     # indoor / outdoor view changed
+        self._draw_rows()
+
+    def _resized(self, event):
+        if abs(event.width - self._drawn_width) > 2:
+            if self._job:
+                self.after_cancel(self._job)
+            self._job = self.after(60 if self._drawn_width else 1, self._draw_rows)
+
+    def destroy(self):
+        if self._job:
+            self.after_cancel(self._job)
+        super().destroy()
+
+    def _draw_rows(self):
+        self._job = None
+        width = self._body.winfo_width()
+        if width < 50:
+            return                      # not on screen yet; drawn as soon as it is
+        self._drawn_width = width
+        for w in (*self._head.winfo_children(), *self._body.winfo_children()):
+            w.destroy()
+        scale, pick = self._get_widget_scaling(), self._apply_appearance_mode
+        paper = pick(COLORS['paper'])
+        self._head.configure(bg=paper)
+        pad = round(18 * scale)
+        usable = width - 2 * pad - round(self.buttons_width * scale)
+        shares = [share for _, share in self.columns]
+        edges = [pad + usable * sum(shares[:i]) // sum(shares) for i in range(len(shares) + 1)]
+        fonts = {(size, weight): tkfont.Font(family=FONT_FAMILY, size=-round(size * scale), weight=weight)
+                 for size, weight in ((13, 'normal'), (16, 'normal'), (16, 'bold'))}
+
+        def put(row, i, text, font, color):
+            room = edges[i + 1] - edges[i] - round(10 * scale)
+            text = str(text)
+            if font.measure(text) > room:
+                while text and font.measure(text + '...') > room:
+                    text = text[:-1]
+                text += '...'
+            cell = tkinter.Label(row, text=text, font=font, fg=pick(color), bg=paper, anchor='w', padx=0)
+            cell.place(x=edges[i], width=edges[i + 1] - edges[i], relheight=1)
+            return cell
+
+        def rule(parent, color):
+            tkinter.Frame(parent, bg=pick(color), height=1).pack(fill='x', padx=pad)
+
+        titles = tkinter.Frame(self._head, bg=paper, height=round(36 * scale))
+        titles.pack(fill='x')
+        for i, (title, _) in enumerate(self.columns):
+            put(titles, i, title, fonts[13, 'normal'], COLORS['quiet'])
+        rule(self._head, COLORS['line_dark'])
+
+        if not self.rows:
+            tkinter.Label(self._body, text=self.empty, font=fonts[16, 'normal'], fg=pick(COLORS['quiet']),
+                          bg=paper).pack(anchor='w', padx=pad, pady=pad)
+        for data in self.rows:
+            row = tkinter.Frame(self._body, bg=paper, height=round(44 * scale))
+            row.pack(fill='x')
+            row.pack_propagate(False)
+            cells = []
+            for i, cell in enumerate(data['cells']):
+                text, color = cell if isinstance(cell, tuple) else (cell, None)
+                strong = color in (COLORS['red'], COLORS['amber']) or i == self.bold
+                cells.append(put(row, i, text, fonts[16, 'bold' if strong else 'normal'], color or COLORS['ink']))
+            for n, (text, command) in enumerate(data.get('buttons', ())):
+                make_button(row, text, command, width=130 if len(text) > 9 else 90, height=32).pack(side='right', padx=(6, 18 if n == 0 else 0))
+            if data.get('open'):
+                self._make_clickable(row, cells, data['open'])
+            rule(self._body, COLORS['line'])
+        self._fonts = fonts             # tkinter forgets fonts nobody holds on to
+
+    def _make_clickable(self, row, cells, command):
+        def shade(name):
+            for w in (row, *cells):
+                w.configure(bg=self._apply_appearance_mode(COLORS[name]))
+        for w in (row, *cells):
+            w.configure(cursor='hand2')
+            w.bind('<Button-1>', lambda e: command())
+        row.bind('<Enter>', lambda e: shade('hover'))
+        row.bind('<Leave>', lambda e: shade('paper'))
+
+
+# ── Pop-ups ───────────────────────────────────────────────────────────────────
 
 class ModalDialog(ctk.CTkToplevel):
     """Pop-up that locks the rest of the app until it closes. If it was opened on top
@@ -99,18 +219,17 @@ class ModalDialog(ctk.CTkToplevel):
         self._under = self.grab_current()
         self._focus_after = parent.winfo_toplevel().focus_lastfor()
         self.title(title)
-        self.configure(fg_color=COLORS['bg_primary'])
+        self.configure(fg_color=COLORS['page'])
         self.transient(parent.winfo_toplevel())
         self.grab_set()
+        self.bind('<Escape>', lambda e: self.destroy())
         self.after(50, self._center)
 
     def _center(self):
         self.update_idletasks()
-        w, h = self.winfo_width(), self.winfo_height()
-        pw, ph = self.master.winfo_width(), self.master.winfo_height()
-        px, py = self.master.winfo_rootx(), self.master.winfo_rooty()
-        x = px + (pw - w) // 2
-        y = py + (ph - h) // 2
+        over = self.master.winfo_toplevel()
+        x = over.winfo_rootx() + (over.winfo_width() - self.winfo_width()) // 2
+        y = over.winfo_rooty() + (over.winfo_height() - self.winfo_height()) // 2
         self.geometry(f"+{x}+{y}")
 
     def destroy(self):
@@ -121,252 +240,97 @@ class ModalDialog(ctk.CTkToplevel):
             self._focus_after.focus_set()   # e.g. the scan box, ready for the next scan
 
     def _fit(self):
-        """Size to the content, so buttons are never cut off; Escape closes."""
+        """Size to the content, so buttons are never cut off."""
         self.resizable(False, False)
         self.update_idletasks()
         tkinter.Toplevel.geometry(self, '')
         self.focus_set()
 
 
-# ── Confirmation Dialog ──────────────────────────────────────────────────────
-
 class ConfirmDialog(ModalDialog):
-    """Simple Yes / No confirmation dialog."""
-    def __init__(self, parent, title="Confirm", message="Are you sure?",
-                 on_confirm=None, on_cancel=None):
+    """Asks a question. Escape or closing the window means no."""
+
+    def __init__(self, parent, title, message, on_confirm, yes="Yes", no="No"):
         super().__init__(parent, title)
+        make_label(self, message, size=16, wraplength=440).pack(anchor='w', padx=28, pady=(24, 18))
+        row = ctk.CTkFrame(self, fg_color='transparent')
+        row.pack(anchor='w', padx=28, pady=(0, 24))
 
-        self._on_confirm = on_confirm
-        self._on_cancel = on_cancel
+        def confirm():
+            self.destroy()      # first, so a pop-up opened by the action keeps its lock
+            on_confirm()
 
-        make_label(self, message, size=FONT_SIZE_MD, wraplength=400).pack(pady=(30, 20), padx=40)
-
-        btn_frame = ctk.CTkFrame(self, fg_color='transparent')
-        btn_frame.pack(pady=(10, 20))
-
-        make_button(btn_frame, "Yes", command=self._yes,
-                    width=120, color=COLORS['success']).pack(side='left', padx=10)
-        make_button(btn_frame, "No", command=self._no,
-                    width=120, color=COLORS['error']).pack(side='left', padx=10)
-        self.bind('<Escape>', lambda e: self._no())
+        make_button(row, yes, confirm, main=True).pack(side='left', padx=(0, 10))
+        make_button(row, no, self.destroy).pack(side='left')
         self._fit()
 
-
-    def _yes(self):
-        self.destroy()   # first, so a pop-up opened by the action keeps its lock
-        if self._on_confirm:
-            self._on_confirm()
-
-    def _no(self):
-        self.destroy()
-        if self._on_cancel:
-            self._on_cancel()
-
-
-# ── Message Box ───────────────────────────────────────────────────────────────
 
 class MessageBox(ModalDialog):
-    """Simple message display dialog."""
-    def __init__(self, parent, title="Info", message="", msg_type="info"):
+    """Something the user has to know. Enter or Escape closes it."""
+
+    def __init__(self, parent, title, message):
         super().__init__(parent, title)
-
-        color_map = {
-            'info': COLORS['info'],
-            'success': COLORS['success'],
-            'warning': COLORS['warning'],
-            'error': COLORS['error'],
-        }
-        accent = color_map.get(msg_type, COLORS['info'])
-
-        # Top colour bar
-        bar = ctk.CTkFrame(self, height=6, fg_color=accent, corner_radius=0)
-        bar.pack(fill='x')
-
-        make_label(self, title, size=18, bold=True, color=accent).pack(pady=(15, 5))
-        make_label(self, message, size=FONT_SIZE_MD, wraplength=400).pack(pady=5, padx=40)
-        make_button(self, "OK", command=self.destroy, width=100,
-                    color=accent).pack(pady=(15, 20))
-        for key in ('<Return>', '<Escape>'):
-            self.bind(key, lambda e: self.destroy())
+        make_label(self, title, size=20, heading=True).pack(anchor='w', padx=28, pady=(22, 4))
+        make_label(self, message, wraplength=440).pack(anchor='w', padx=28)
+        make_button(self, "OK", self.destroy, main=True, width=100).pack(anchor='w', padx=28, pady=(18, 24))
+        self.bind('<Return>', lambda e: self.destroy())
         self._fit()
 
 
+# ── Date box ──────────────────────────────────────────────────────────────────
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  DATE PICKER  –  CTkEntry + calendar popup
-# ══════════════════════════════════════════════════════════════════════════════
+class DateBox(ctk.CTkFrame):
+    """Type a date, or pick it from a small calendar."""
 
-class DatePickerEntry(ctk.CTkFrame):
-    """Date entry with a popup calendar selector.  Value format: DD-MM-YYYY."""
-
-    def __init__(self, parent, width=200, default='', on_change=None, **kw):
-        super().__init__(parent, fg_color='transparent', **kw)
-        self._on_change = on_change
+    def __init__(self, parent, width=200, default='', on_pick=None):
+        super().__init__(parent, fg_color='transparent')
+        self.on_pick = on_pick
+        self.entry = make_entry(self, width=width - 40, default=default)
+        self.entry.pack(side='left')
+        make_button(self, "▾", self._open_calendar, width=36, height=42).pack(side='left', padx=(4, 0))
         self._popup = None
 
-        self._entry = ctk.CTkEntry(
-            self, width=width - 42, height=40,
-            font=ctk.CTkFont(family=FONT_FAMILY, size=FONT_SIZE_MD),
-            corner_radius=6, border_color=COLORS['border'],
-            fg_color=COLORS['bg_input'], text_color=COLORS['text_primary'],
-            placeholder_text='DD-MM-YYYY',
-            placeholder_text_color=COLORS['text_secondary'],
-        )
-        self._entry.pack(side='left')
-
-        self._btn = ctk.CTkButton(
-            self, text='📅', width=38, height=40, corner_radius=6,
-            font=ctk.CTkFont(size=16),
-            fg_color=COLORS['btn_primary'], hover_color=COLORS['btn_hover'],
-            command=self._open_calendar,
-        )
-        self._btn.pack(side='left', padx=(4, 0))
-
-        if default:
-            self._entry.insert(0, default)
-
-        # Fire callback on typing too
-        self._entry.bind('<KeyRelease>', lambda e: self._fire_change())
-
-    # public interface (same as CTkEntry) ---
     def get(self):
-        return self._entry.get().strip()
+        return self.entry.get().strip()
 
-    def delete(self, start, end):
-        self._entry.delete(start, end)
+    def set(self, text):
+        self.entry.delete(0, 'end')
+        self.entry.insert(0, text)
 
-    def insert(self, index, text):
-        self._entry.insert(index, text)
-
-    def configure(self, **kw):
-        if 'state' in kw:
-            self._entry.configure(state=kw.pop('state'))
-            self._btn.configure(state=kw.get('state', 'normal'))
-        super().configure(**kw)
-
-    # --- calendar popup ---
     def _open_calendar(self):
-        if self._popup and self._popup.winfo_exists():
-            self._popup.focus()
-            return
-        self._popup = ModalDialog(self, 'Select Date')
-        self._popup.geometry('310x340')
-        self._popup.resizable(False, False)
+        self._popup = ModalDialog(self, "Pick a date")
+        shown = parse_date(normalise_date(self.get())) or date.today()
+        self._show_month(shown.year, shown.month)
+        self._popup._fit()
 
-        # determine initial date
-        try:
-            d = datetime.strptime(self.get(), '%d-%m-%Y')
-        except Exception:
-            d = datetime.now()
-
-        self._cal_year = d.year
-        self._cal_month = d.month
-
-        self._nav_frame = ctk.CTkFrame(self._popup, fg_color='transparent')
-        self._nav_frame.pack(fill='x', padx=10, pady=(10, 5))
-
-        self._prev_btn = ctk.CTkButton(self._nav_frame, text='◀', width=40, height=30,
-                                        fg_color=COLORS['btn_primary'],
-                                        hover_color=COLORS['btn_hover'],
-                                        command=self._prev_month)
-        self._prev_btn.pack(side='left')
-
-        self._month_label = ctk.CTkLabel(self._nav_frame, text='',
-                                          font=ctk.CTkFont(family=FONT_FAMILY, size=15, weight='bold'),
-                                          text_color=COLORS['accent'])
-        self._month_label.pack(side='left', expand=True)
-
-        self._next_btn = ctk.CTkButton(self._nav_frame, text='▶', width=40, height=30,
-                                        fg_color=COLORS['btn_primary'],
-                                        hover_color=COLORS['btn_hover'],
-                                        command=self._next_month)
-        self._next_btn.pack(side='right')
-
-        self._grid_frame = ctk.CTkFrame(self._popup, fg_color='transparent')
-        self._grid_frame.pack(fill='both', expand=True, padx=10, pady=5)
-
-        self._draw_calendar()
-
-        # Today button
-        ctk.CTkButton(self._popup, text='Today', width=80, height=30,
-                       fg_color=COLORS['info'], hover_color=COLORS['btn_hover'],
-                       font=ctk.CTkFont(size=12, weight='bold'),
-                       command=self._select_today).pack(pady=(0, 10))
-
-    def _draw_calendar(self):
-        for w in self._grid_frame.winfo_children():
+    def _show_month(self, year, month):
+        for w in self._popup.winfo_children():
             w.destroy()
+        top = ctk.CTkFrame(self._popup, fg_color='transparent')
+        top.pack(fill='x', padx=16, pady=(16, 6))
 
-        self._month_label.configure(
-            text=f'{_cal.month_name[self._cal_month]}  {self._cal_year}')
+        def move(step):
+            n = year * 12 + month - 1 + step
+            self._show_month(n // 12, n % 12 + 1)
 
-        days = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
-        for c, d in enumerate(days):
-            ctk.CTkLabel(self._grid_frame, text=d, width=38, height=26,
-                         font=ctk.CTkFont(family=FONT_FAMILY, size=11, weight='bold'),
-                         text_color=COLORS['accent']).grid(row=0, column=c, padx=1, pady=1)
+        make_button(top, "<", lambda: move(-1), width=36, height=34).pack(side='left')
+        make_button(top, ">", lambda: move(1), width=36, height=34).pack(side='right')
+        make_label(top, f"{calendar.month_name[month]} {year}", bold=True, anchor='center').pack(expand=True)
 
-        cal_obj = _cal.Calendar(firstweekday=0)
-        weeks = cal_obj.monthdayscalendar(self._cal_year, self._cal_month)
-        today = datetime.now()
-        for r, week in enumerate(weeks, start=1):
-            for c, day in enumerate(week):
-                if day == 0:
-                    ctk.CTkLabel(self._grid_frame, text='', width=38, height=30).grid(
-                        row=r, column=c, padx=1, pady=1)
-                else:
-                    is_today = (day == today.day and self._cal_month == today.month
-                                and self._cal_year == today.year)
-                    bg = COLORS['accent'] if is_today else COLORS['bg_card']
-                    fg = 'black' if is_today else COLORS['text_primary']
-                    btn = ctk.CTkButton(
-                        self._grid_frame, text=str(day), width=38, height=30,
-                        corner_radius=6, fg_color=bg,
-                        hover_color=COLORS['sidebar_active'],
-                        text_color=fg,
-                        font=ctk.CTkFont(size=12),
-                        command=lambda dd=day: self._pick(dd),
-                    )
-                    btn.grid(row=r, column=c, padx=1, pady=1)
+        grid = ctk.CTkFrame(self._popup, fg_color='transparent')
+        grid.pack(padx=16)
+        for col, name in enumerate(('Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su')):
+            make_label(grid, name, size=13, color=COLORS['quiet'], width=38, anchor='center').grid(row=0, column=col)
+        for r, week in enumerate(calendar.monthcalendar(year, month), 1):
+            for col, day in enumerate(week):
+                if day:
+                    chosen = date(year, month, day)
+                    make_button(grid, str(day), lambda d=chosen: self._pick(d), width=38, height=34,
+                                main=chosen == date.today()).grid(row=r, column=col, padx=1, pady=1)
+        make_button(self._popup, "Today", lambda: self._pick(date.today())).pack(pady=(10, 16))
 
-    def _prev_month(self):
-        if self._cal_month == 1:
-            self._cal_month = 12
-            self._cal_year -= 1
-        else:
-            self._cal_month -= 1
-        self._draw_calendar()
-
-    def _next_month(self):
-        if self._cal_month == 12:
-            self._cal_month = 1
-            self._cal_year += 1
-        else:
-            self._cal_month += 1
-        self._draw_calendar()
-
-    def _pick(self, day):
-        val = f'{day:02d}-{self._cal_month:02d}-{self._cal_year}'
-        self._entry.delete(0, 'end')
-        self._entry.insert(0, val)
-        if self._popup and self._popup.winfo_exists():
-            self._popup.destroy()
-        self._popup = None
-        self._fire_change()
-
-    def _select_today(self):
-        t = datetime.now()
-        self._pick_full(t.day, t.month, t.year)
-
-    def _pick_full(self, day, month, year):
-        val = f'{day:02d}-{month:02d}-{year}'
-        self._entry.delete(0, 'end')
-        self._entry.insert(0, val)
-        if self._popup and self._popup.winfo_exists():
-            self._popup.destroy()
-        self._popup = None
-        self._fire_change()
-
-    def _fire_change(self):
-        if self._on_change:
-            self._on_change()
+    def _pick(self, chosen):
+        self._popup.destroy()
+        self.set(chosen.strftime('%d-%m-%Y'))
+        if self.on_pick:
+            self.on_pick()

@@ -226,30 +226,13 @@ class DatabaseManager:
         ).fetchall()
         return [self._decrypt_row(r) for r in rows]
 
-    def search_soldiers(self, query: str, field: str = 'all') -> list[dict]:
-        """Search soldiers (decrypts in-memory)."""
-        all_rows = self._get_conn().execute(
-            "SELECT * FROM soldiers ORDER BY id DESC"
-        ).fetchall()
+    def search_soldiers(self, query: str) -> list[dict]:
+        """Soldiers matching the text in any main field, newest first. No text means everyone."""
         q = query.lower().strip()
-        results = []
-        for row in all_rows:
-            dec = self._decrypt_row(row)
-            if field in ('army_no', 'all') and q in dec.get('army_no', '').lower():
-                results.append(dec); continue
-            if field in ('name', 'all') and q in dec.get('name', '').lower():
-                results.append(dec); continue
-            if field in ('system_id', 'all') and q in dec.get('system_id', '').lower():
-                results.append(dec); continue
-            if field in ('rank', 'all') and q in dec.get('rank', '').lower():
-                results.append(dec); continue
-            if field in ('fmn', 'all') and q in dec.get('fmn', '').lower():
-                results.append(dec); continue
-        return results
-
-    def get_soldier_count(self) -> int:
-        row = self._get_conn().execute("SELECT COUNT(*) AS c FROM soldiers").fetchone()
-        return row['c']
+        number = normalise_army_no(query)
+        return [s for s in self.get_all_soldiers()
+                if any(q in (s[f] or '').lower() for f in ('army_no', 'name', 'system_id', 'rank', 'fmn', 'mobile_no'))
+                or number and number in normalise_army_no(s['army_no'])]
 
     # ══════════════════════════════════════════════════════════════════════
     #  VISIT OPERATIONS
@@ -305,16 +288,11 @@ class DatabaseManager:
             )
             self._get_conn().commit()
 
-    def get_today_visit_count(self) -> int:
-        today = datetime.now().strftime('%d-%m-%Y')
-        row = self._get_conn().execute(
-            "SELECT COUNT(*) AS c FROM visits WHERE reporting_date=?", (today,)
-        ).fetchone()
-        return row['c']
-
-    def get_total_visit_count(self) -> int:
-        row = self._get_conn().execute("SELECT COUNT(*) AS c FROM visits").fetchone()
-        return row['c']
+    def get_last_visits(self) -> list[dict]:
+        """The newest visit of every soldier."""
+        rows = self._get_conn().execute(
+            "SELECT * FROM visits WHERE id IN (SELECT MAX(id) FROM visits GROUP BY soldier_id)")
+        return [dict(r) for r in rows]
 
     # ══════════════════════════════════════════════════════════════════════
     #  SETTINGS
