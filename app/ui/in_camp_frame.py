@@ -5,12 +5,16 @@ import re
 
 import customtkinter as ctk
 
-from app.config import COLORS
+from app.config import COLORS, RANKS
 from app.services.report_service import in_camp_pages
-from app.services.soldier_service import SoldierService, bed_key
-from app.ui.components.styled_widgets import Table, make_button, make_entry, make_label, make_title
+from app.services.soldier_service import SoldierService, bed_key, building_of, rank_group
+from app.ui.components.styled_widgets import (
+    Table, make_button, make_entry, make_label, make_option_menu, make_title)
 from app.ui.report_frame import open_pdf
-from app.utils.helpers import short_date
+from app.utils.helpers import parse_date, short_date
+
+EVERYONE = "Everyone"
+GROUPS = ('Officers', 'JCOs', 'Other ranks')
 
 
 def expected_cell(visit: dict):
@@ -23,6 +27,24 @@ def expected_cell(visit: dict):
     if late == 0:
         return "Due today", COLORS['amber']
     return short_date(visit['expected_date'])
+
+
+def camp_filters(buildings: list[dict]) -> dict:
+    """{choice in the Show box: test for a visit}"""
+    return {
+        EVERYONE: lambda v: True,
+        "Overdue": lambda v: (v['late'] or 0) > 0,
+        "Due today": lambda v: v['late'] == 0,
+        "No bed": lambda v: not bed_key(v['bed_no']),
+        "Sharing a bed": lambda v: v['shared'],
+        **{g: lambda v, g=g: rank_group(v['rank']) == g for g in GROUPS},
+        **{f"In {b['name']}": lambda v, name=b['name'].upper(): building_of(v['bed_no']) == name for b in buildings},
+    }
+
+
+def seniority(rank: str) -> int | None:
+    """Sort key: the most senior first."""
+    return -RANKS.index(rank) if rank in RANKS else None
 
 
 def summary(visits: list[dict]) -> str:
@@ -49,7 +71,7 @@ class InCampFrame(ctk.CTkFrame):
         make_title(left, "In camp now").pack(anchor='w')
         self.summary = make_label(left, "", color=COLORS['quiet'])
         self.summary.pack(anchor='w')
-        self.free = make_label(left, "", color=COLORS['quiet'], wraplength=540)
+        self.free = make_label(left, "", color=COLORS['quiet'], wraplength=440)
         self.free.pack(anchor='w')
 
         right = ctk.CTkFrame(top, fg_color='transparent')
@@ -57,18 +79,25 @@ class InCampFrame(ctk.CTkFrame):
         make_label(right, "Scan a label or type an Army No", size=14, bold=True).pack(anchor='w')
         row = ctk.CTkFrame(right, fg_color='transparent')
         row.pack(anchor='w', pady=(2, 0))
-        self.code = make_entry(row, width=300)
+        self.code = make_entry(row, width=240)
         self.code.pack(side='left')
         self.code.bind('<KeyRelease>', self._on_key)
         make_button(row, "Open", self.open_code, main=True, width=80, height=42).pack(side='left', padx=(8, 0))
         self.problem = make_label(right, "", size=14, color=COLORS['red'])
         self.problem.pack(anchor='w')
 
+        show = ctk.CTkFrame(top, fg_color='transparent')
+        show.pack(side='right', anchor='n', padx=(0, 20))
+        self.show_label = make_label(show, "Show", size=14, bold=True)
+        self.show_label.pack(anchor='w')
+        self.showing = ctk.StringVar(value=EVERYONE)
+        self.show_menu = make_option_menu(show, [], self.showing, 170, command=self._filter)
+        self.show_menu.pack(anchor='w', pady=(2, 0))
+
         self.table = Table(self, [("Bed", 17), ("Rank", 8), ("Name", 25), ("Unit", 15), ("Arrived", 14),
                                   ("Days", 6), ("Expected to leave", 16)],
-                           bold=2, buttons_width=100, empty="Nobody is in camp.")
-        make_button(self, "Print this list", lambda: open_pdf(self.ctrl, in_camp_pages(), "In camp"),
-                    width=140).pack(side='bottom', anchor='w', pady=(12, 0))
+                           bold=2, buttons_width=100, empty="Nobody to show.", sortable=True)
+        make_button(self, "Print this list", self._print, width=140).pack(side='bottom', anchor='w', pady=(12, 0))
         self.table.pack(fill='both', expand=True, pady=(8, 0))
 
     def _on_key(self, event):
@@ -84,11 +113,28 @@ class InCampFrame(ctk.CTkFrame):
         if text:
             self.problem.configure(text=self.ctrl.open_code(text))
 
+    def _filter(self, _choice=None):
+        self.table.pager.page = 0
+        self.refresh()
+
+    def _print(self):
+        """What is on the screen: the same people in the same order."""
+        choice = self.showing.get()
+        open_pdf(self.ctrl, in_camp_pages([row['visit'] for row in self.table.in_order()],
+                                          '' if choice == EVERYONE else choice), "In camp")
+
     def refresh(self):
         svc = SoldierService()
         visits = svc.in_camp()
         self.summary.configure(text=summary(visits))
-        self.free.configure(text=free_beds(svc.beds(visits=visits)))
+        beds = svc.beds(visits=visits)
+        self.free.configure(text=free_beds(beds))
+        filters = camp_filters(beds['buildings'])
+        self.show_menu.menu.configure(values=list(filters))
+        if self.showing.get() not in filters:       # that building was removed
+            self.showing.set(EVERYONE)
+        shown = [v for v in visits if filters[self.showing.get()](v)]
+        self.show_label.configure(text="Show" if self.showing.get() == EVERYONE else f"Show ({len(shown)} of {len(visits)})")
         self.problem.configure(text="")
         self.table.show([{
             'cells': [(v['bed_no'], COLORS['amber']) if v['shared']
@@ -98,5 +144,8 @@ class InCampFrame(ctk.CTkFrame):
                       '' if v['days'] is None else v['days'], expected_cell(v)],
             'open': lambda sid=v['system_id']: self.ctrl.show_soldier_detail(sid),
             'buttons': [("Mark left", lambda v=v: self.ctrl.mark_left(v['id'], f"{v['rank']} {v['name']}"))],
-        } for v in visits])
+            'sort': {0: v['bed_no'], 1: seniority(v['rank']), 6: parse_date(v['expected_date']),
+                     4: (came, v['reporting_time']) if (came := parse_date(v['reporting_date'])) else None},
+            'visit': v,
+        } for v in shown])
         self.code.focus_set()

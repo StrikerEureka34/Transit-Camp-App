@@ -127,6 +127,16 @@ class Beds(CampTest):
         self.assertEqual([self.svc.db.get_visit(v['id'])['bed_no'] for v in (old, now)], ['Barrack A-3', 'Block 1-4'])
         self.assertEqual(self.free()['Block 1'], 29)
 
+    def test_renaming_touches_only_that_building(self):
+        for name in ('Block 01', 'Block', 'Block-2'):
+            self.svc.save_building(name, '5', 'Anyone')
+        for n, bed in enumerate(('Block 01-3', 'Block-3', 'Block-2-3', 'Tent')):
+            self.arrive(f'{n}A', bed_no=bed)
+        self.svc.save_building('First', '5', 'Anyone', 'Block 01')
+        self.svc.save_building('Plain', '5', 'Anyone', 'Block')
+        self.assertEqual({v['army_no']: v['bed_no'] for v in self.svc.in_camp()},
+                         {'0A': 'First-3', '1A': 'Plain-3', '2A': 'Block-2-3', '3A': 'Tent'})
+
     def test_buildings_can_be_changed_removed_and_ordered(self):
         self.arrive('1A', bed_no='Barrack A-4')
         self.svc.move_building_up('Barrack B')

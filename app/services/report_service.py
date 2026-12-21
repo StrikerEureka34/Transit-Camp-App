@@ -155,10 +155,12 @@ def report_pages(day: date, detailed: bool = False) -> list[Image.Image]:
     return p.finish()
 
 
-def in_camp_pages() -> list[Image.Image]:
-    visits = SoldierService().in_camp()
+def in_camp_pages(visits: list[dict] | None = None, showing: str = '') -> list[Image.Image]:
+    """Everyone in camp, or only the visits given, with a word on which ones they are."""
+    if visits is None:
+        visits = SoldierService().in_camp()
     p = _Pages("In camp now", f"{datetime.now():%d %b %Y, %H:%M}")
-    p.table(f"{len(visits)} in camp",
+    p.table(f"{showing}: {len(visits)}" if showing else f"{len(visits)} in camp",
             [("Bed", 15), ("Rank", 9), ("Name", 28), ("Unit", 17), ("Arrived", 10), ("Days", 6), ("Expected to leave", 15)],
             [(v['bed_no'] or '', v['rank'], v['name'], v['fmn'] or '', short_date(v['reporting_date']),
               days_between(v['reporting_date']), short_date(v['expected_date'])) for v in visits],

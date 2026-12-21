@@ -22,6 +22,11 @@ def bed_key(bed: str) -> str:
     return re.sub(r'0*(\d+)$', r'\1', (bed or '').strip().upper())
 
 
+def building_of(bed: str) -> str:
+    """'Barrack A-7' -> 'BARRACK A', or '' for a bed outside a building."""
+    return bed_key(bed).rpartition('-')[0]
+
+
 def rank_group(rank: str) -> str:
     return 'Officers' if rank in OFFICERS else 'JCOs' if rank in JCOS else 'Other ranks'
 
@@ -147,10 +152,10 @@ class SoldierService:
     def search(self, query: str) -> list[dict]:
         return self.db.search_soldiers(query)
 
-    def whereabouts(self) -> dict[int, str]:
-        """{soldier id: 'In camp, Barrack A-7' or 'Left 05 Aug'}"""
-        return {v['soldier_id']: "In camp" + (f", {v['bed_no']}" if v['bed_no'] else "") if is_open(v)
-                else f"Left {short_date(v['despatch_date'])}" for v in self.db.get_last_visits()}
+    def whereabouts(self) -> dict[int, dict]:
+        """{soldier id: their last visit, with 'now' = 'In camp, Barrack A-7' or 'Left 05 Aug'}"""
+        return {v['soldier_id']: {**v, 'now': "In camp" + (f", {v['bed_no']}" if v['bed_no'] else "") if is_open(v)
+                                  else f"Left {short_date(v['despatch_date'])}"} for v in self.db.get_last_visits()}
 
     def get_all(self) -> list[dict]:
         return self.db.get_all_soldiers()
@@ -273,7 +278,7 @@ class SoldierService:
             buildings = [new if b['name'] == old_name else b for b in buildings]
             if name != old_name:
                 for v in self.db.visits_with_soldiers(is_open):
-                    if bed_key(v['bed_no']).startswith(bed_key(old_name) + '-'):
+                    if building_of(v['bed_no']) == old_name.upper():
                         self.db.update_visit(v['id'], {'bed_no': f"{name}-{v['bed_no'].rsplit('-', 1)[1]}"})
         else:
             buildings.append(new)

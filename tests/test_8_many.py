@@ -57,6 +57,19 @@ class PrintedPages(unittest.TestCase):
             self.assertEqual(sorted(t for t in written if t.startswith('Person')), [f'Person {i:03}' for i in range(130)])
 
 
+class DemoPeople(unittest.TestCase):
+    def test_they_come_and_go_and_leave_real_records_alone(self):
+        import demo_data
+        _, svc = fresh_app()
+        fill(svc, 2, bed_no='Barrack A-1')
+        before = svc.get_all(), svc.in_camp()
+        self.assertEqual([demo_data.add(), demo_data.add()], [5, 0])
+        self.assertEqual(len(svc.in_camp()), 6)
+        self.assertEqual(sum(v['shared'] for v in svc.in_camp()), 2)
+        self.assertEqual(demo_data.remove(), 5)
+        self.assertEqual((svc.get_all(), svc.in_camp()), before)
+
+
 class LongLists(UITest):
     def names(self, table):
         return [t for t in self.texts(table) if t.startswith('Person')]
@@ -151,6 +164,116 @@ class LongLists(UITest):
         report._show()
         self.pump()
         self.assertTrue(self.visible(report.pager, self.app))
+
+
+class SortAndFilter(UITest):
+    PEOPLE = [      # name, rank, bed, arrived, expected
+        ('Asha', 'Sep', 'Barrack A-10', -9, -2), ('Bala', 'Maj', 'Officers-1', -30, 0), ('Chand', 'Sub', 'Barrack A-2', 0, 5),
+        ('Dev', 'Nk', '', -1, None), ('Ekta', 'Sep', 'Tent', -2, -40), ('Farid', 'Hav', 'Barrack A-2', -2, 40)]
+
+    def setUp(self):
+        super().setUp()
+        for i, (name, rank, bed, came, expected) in enumerate(self.PEOPLE):
+            self.svc.db.create_soldier(
+                {'army_no': f'{i + 1}A', 'rank': rank, 'name': name, 'fmn': 'X'},
+                {'reporting_date': on(came), 'reporting_time': '08:00', 'bed_no': bed,
+                 'expected_date': '' if expected is None else on(expected)})
+        self.login()
+        self.home = self.app.frames['home']
+
+    def shown(self, frame):
+        names = [p[0] for p in self.PEOPLE] + ['Gone', 'Long Gone']
+        return ' '.join(t for t in self.texts(frame.table) if t in names)
+
+    def head(self, frame, title):
+        """Click a column heading."""
+        label = next(w for w in self.walk(frame.table._head) if hasattr(w, 'cget') and 'text' in w.keys()
+                     and w.cget('text').startswith(title))
+        label.event_generate('<Button-1>')
+        self.pump()
+
+    def choose(self, frame, choice):
+        frame.showing.set(choice)
+        frame._filter()
+        self.pump()
+
+    def test_every_column_sorts_both_ways_and_back(self):
+        usual = self.shown(self.home)
+        for title, up, down in (
+                ('Bed', 'Chand Farid Asha Bala Ekta Dev', 'Ekta Bala Asha Chand Farid Dev'),        # no bed: always last
+                ('Rank', 'Bala Chand Farid Dev Asha Ekta', 'Asha Ekta Dev Farid Chand Bala'),       # senior first
+                ('Name', 'Asha Bala Chand Dev Ekta Farid', 'Farid Ekta Dev Chand Bala Asha'),
+                ('Arrived', 'Bala Asha Farid Ekta Dev Chand', 'Chand Dev Farid Ekta Asha Bala'),    # by date, not by text
+                ('Days', 'Chand Dev Farid Ekta Asha Bala', 'Bala Asha Farid Ekta Dev Chand'),
+                ('Expected', 'Ekta Asha Bala Chand Farid Dev', 'Farid Chand Bala Asha Ekta Dev')):
+            got = []
+            for _ in range(3):
+                self.head(self.home, title)
+                got.append(self.shown(self.home))
+            self.assertEqual(got, [up, down, usual], title)
+
+    def test_filters_and_count(self):
+        for choice, names in (('Overdue', 'Asha Ekta'), ('Due today', 'Bala'), ('No bed', 'Dev'),
+                              ('Sharing a bed', 'Chand Farid'), ('Officers', 'Bala'), ('JCOs', 'Chand'),
+                              ('Other ranks', 'Asha Dev Ekta Farid'), ('In Barrack A', 'Asha Chand Farid'),
+                              ('In JCO barrack', '')):
+            self.choose(self.home, choice)
+            self.assertEqual(sorted(self.shown(self.home).split()), names.split(), choice)
+            self.assertIn(f"Show ({len(names.split())} of 6)", self.texts(self.home))
+            self.assertIn('6 people, 2 overdue, 1 due today, 2 sharing a bed.', self.texts(self.home))
+        self.choose(self.home, 'Everyone')
+        self.assertIn('Show', self.texts(self.home))
+
+    def test_filter_on_a_removed_building_goes_back_to_everyone(self):
+        self.choose(self.home, 'In JCO barrack')
+        self.svc.remove_building('JCO barrack')
+        self.app.refresh()
+        self.assertEqual(self.home.showing.get(), 'Everyone')
+        self.assertEqual(len(self.shown(self.home).split()), 6)
+
+    def test_the_print_matches_the_screen(self):
+        self.choose(self.home, 'Overdue')
+        self.head(self.home, 'Name')
+        self.head(self.home, 'Name')
+        written = []
+        with patch.object(rs._Pages, 'text', lambda self, x, text, *a, **k: written.append(str(text))):
+            self.click(self.home, 'Print this list')
+        self.assertIn('Overdue: 2', written)
+        self.assertLess(written.index('Ekta'), written.index('Asha'))
+        self.assertNotIn('Bala', written)
+
+    def test_sort_and_filter_stay_after_marking_someone_left(self):
+        self.choose(self.home, 'Overdue')
+        self.head(self.home, 'Name')
+        self.click(self.home.table, 'Mark left')
+        self.assertEqual(self.shown(self.home), 'Ekta')
+        self.click(self.app, 'Undo')
+        self.assertEqual(self.shown(self.home), 'Asha Ekta')
+
+    def test_sorting_covers_all_pages_not_just_this_one(self):
+        fill(self.svc, 120)
+        self.app.refresh()
+        self.pump()
+        self.click(self.home.table, 'Next page')
+        self.head(self.home, 'Name')
+        self.head(self.home, 'Name')
+        self.assertIn('Page 1 of 3', self.texts(self.home.table))
+        self.assertIn('Person 119', self.texts(self.home.table))
+
+    def test_search_sorts_filters_and_exports_what_is_shown(self):
+        for name, left in (('Long Gone', -300), ('Gone', -3)):
+            self.svc.db.create_soldier({'army_no': f'{name[:2]}9', 'rank': 'Sep', 'name': name},
+                                       {'reporting_date': on(-301), 'reporting_time': '08:00', 'despatch_date': on(left)})
+        search = self.frame('search')
+        self.head(search, 'Now')
+        self.assertEqual(self.shown(search), 'Farid Chand Asha Bala Ekta Dev Gone Long Gone')
+        for choice, count in (('In camp now', 6), ('Left', 2), ('Officers', 1), ('JCOs', 1), ('Other ranks', 6), ('Everyone', 8)):
+            self.choose(search, choice)
+            self.assertIn(f'{count} found.', self.texts(search), choice)
+        self.choose(search, 'Left')
+        with patch('app.services.export_service.ExportService.export_zip', return_value='x.zip') as export:
+            self.click(search, 'Export these')
+        self.assertEqual(sorted(export.call_args.args[0]), [7, 8])
 
 
 if __name__ == '__main__':

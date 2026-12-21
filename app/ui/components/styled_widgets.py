@@ -2,6 +2,7 @@
 Shared building blocks, so every screen looks and behaves the same.
 """
 import calendar
+import re
 import tkinter
 from datetime import date
 from tkinter import font as tkfont
@@ -138,6 +139,11 @@ class Pager(ctk.CTkFrame):
         self.on_turn()
 
 
+def natural(text: str) -> list:
+    """Sort key that puts 'Barrack A-2' before 'Barrack A-10'."""
+    return [int(part) if i % 2 else part for i, part in enumerate(re.split(r'(\d+)', text.lower()))]
+
+
 class Table(ctk.CTkFrame):
     """Ruled list, like a page of a register.
 
@@ -145,13 +151,17 @@ class Table(ctk.CTkFrame):
       cells    text, or (text, color) to make it stand out
       open     optional, called when the row is clicked
       buttons  optional [(text, command)]
+      sort     optional {column number: what to sort by}, where the text itself would sort wrongly
+    With sortable=True a click on a heading sorts, another reverses, a third goes back.
     Long lists are split into pages: Windows cannot draw a list of 700 rows in one piece.
     """
     PAGE = 50
 
-    def __init__(self, parent, columns, bold=None, buttons_width=0, empty="Nothing here yet."):
+    def __init__(self, parent, columns, bold=None, buttons_width=0, empty="Nothing here yet.",
+                 sortable=False):
         super().__init__(parent, fg_color=COLORS['paper'], corner_radius=0,
                          border_width=1, border_color=COLORS['line'])
+        self.sortable, self.sorted_by = sortable, None      # (column number, backwards)
         self.columns, self.bold, self.buttons_width, self.empty = columns, bold, buttons_width, empty
         self.rows: list[dict] = []
         self._drawn_width = 0
@@ -169,6 +179,25 @@ class Table(ctk.CTkFrame):
         """Stays on the page it was on, or the last one if the list became shorter."""
         self.rows = rows
         self._draw_rows()
+
+    def in_order(self) -> list[dict]:
+        """All rows the way they are sorted now. Blanks go last in both directions."""
+        if self.sorted_by is None:
+            return self.rows
+        column, backwards = self.sorted_by
+
+        def key(row):
+            cell = row['cells'][column]
+            k = row.get('sort', {}).get(column, cell[0] if isinstance(cell, tuple) else cell)
+            return natural(k) if isinstance(k, str) and k else k
+        keyed = [(key(row), row) for row in self.rows]
+        return [row for _, row in sorted((x for x in keyed if x[0] not in (None, '')), key=lambda x: x[0], reverse=backwards)
+                ] + [row for k, row in keyed if k in (None, '')]
+
+    def _sort_by(self, column):
+        self.sorted_by = None if self.sorted_by == (column, True) else (column, self.sorted_by == (column, False))
+        self.pager.page = 0
+        self._turn()
 
     def _turn(self):
         self._draw_rows()
@@ -224,7 +253,12 @@ class Table(ctk.CTkFrame):
         titles = tkinter.Frame(self._head, bg=paper, height=round(36 * scale))
         titles.pack(fill='x')
         for i, (title, _) in enumerate(self.columns):
-            put(titles, i, title, fonts[13, 'normal'], COLORS['quiet'])
+            here = self.sorted_by and self.sorted_by[0] == i
+            head = put(titles, i, title + (' ▼' if self.sorted_by[1] else ' ▲') if here else title,
+                       fonts[13, 'normal'], COLORS['ink' if here else 'quiet'])
+            if self.sortable:
+                head.configure(cursor='hand2')
+                head.bind('<Button-1>', lambda e, i=i: self._sort_by(i))
         rule(self._head, COLORS['line_dark'])
 
         if not self.rows:
@@ -232,7 +266,7 @@ class Table(ctk.CTkFrame):
                           bg=paper).pack(anchor='w', padx=pad, pady=pad)
         self.pager.set_pages(-(-len(self.rows) // self.PAGE))
         first = self.pager.page * self.PAGE
-        for data in self.rows[first:first + self.PAGE]:
+        for data in self.in_order()[first:first + self.PAGE]:
             row = tkinter.Frame(self._body, bg=paper, height=round(44 * scale))
             row.pack(fill='x')
             row.pack_propagate(False)

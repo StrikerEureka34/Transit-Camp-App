@@ -6,9 +6,19 @@ import os
 import customtkinter as ctk
 
 from app.config import COLORS
-from app.services.soldier_service import SoldierService
-from app.ui.components.styled_widgets import MessageBox, Table, make_button, make_entry, make_label, make_title
-from app.utils.helpers import open_file_external
+from app.services.soldier_service import SoldierService, is_open, rank_group
+from app.ui.components.styled_widgets import (
+    MessageBox, Table, make_button, make_entry, make_label, make_option_menu, make_title, natural)
+from app.ui.in_camp_frame import EVERYONE, GROUPS, seniority
+from app.utils.helpers import open_file_external, parse_date
+
+
+def now_key(visit: dict | None):
+    """Sort key: people in camp by bed, then those who left, latest first."""
+    if not visit:
+        return None
+    left = None if is_open(visit) else parse_date(visit['despatch_date'])
+    return (0, natural(visit['bed_no'] or '~')) if is_open(visit) else (1, [-left.toordinal() if left else 0])
 
 
 class SearchFrame(ctk.CTkFrame):
@@ -25,12 +35,15 @@ class SearchFrame(ctk.CTkFrame):
         self.box = make_entry(row, width=420)
         self.box.pack(side='left')
         self.box.bind('<KeyRelease>', self._typed)
+        self.showing = ctk.StringVar(value=EVERYONE)
+        make_option_menu(row, [EVERYONE, "In camp now", "Left", *GROUPS], self.showing, 150,
+                         command=self._filter).pack(side='left', padx=(12, 0))
         self.found = make_label(row, "", color=COLORS['quiet'])
         self.found.pack(side='left', padx=16)
         if self.ctrl.auth.is_admin:
             make_button(row, "Export these", self.export).pack(side='right')
         self.table = Table(self, [("Army No", 15), ("Rank", 8), ("Name", 28), ("Unit", 18), ("Now", 20)],
-                           bold=2, buttons_width=100, empty="Nobody found.")
+                           bold=2, buttons_width=100, empty="Nobody found.", sortable=True)
         self.table.pack(fill='both', expand=True, pady=(14, 0))
 
     def search(self, text):
@@ -43,19 +56,30 @@ class SearchFrame(ctk.CTkFrame):
                 self.after_cancel(self._job)
             self._job = self.after(250, self.refresh)
 
+    def _filter(self, _choice=None):
+        self.table.pager.page = 0
+        self.refresh()
+
+    def _wanted(self, soldier, visit) -> bool:
+        choice = self.showing.get()
+        if choice in GROUPS:
+            return rank_group(soldier['rank']) == choice
+        return choice == EVERYONE or bool(visit) and is_open(visit) == (choice == "In camp now")
+
     def refresh(self):
         self._job = None
         if self.box.get() != self._searched:
             self.table.pager.page = 0
         self._searched = self.box.get()
         svc = SoldierService()
-        self.results = svc.search(self._searched)
         now = svc.whereabouts()
+        self.results = [s for s in svc.search(self._searched) if self._wanted(s, now.get(s['id']))]
         self.found.configure(text=f"{len(self.results)} found.")
         self.table.show([{
-            'cells': [s['army_no'], s['rank'], s['name'], s['fmn'] or '', now.get(s['id'], '')],
+            'cells': [s['army_no'], s['rank'], s['name'], s['fmn'] or '', now[s['id']]['now'] if s['id'] in now else ''],
             'open': (show := lambda sid=s['system_id']: self.ctrl.show_soldier_detail(sid)),
             'buttons': [("Open", show)],
+            'sort': {1: seniority(s['rank']), 4: now_key(now.get(s['id']))},
         } for s in self.results])
         self.box.focus_set()
 
