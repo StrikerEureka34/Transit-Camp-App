@@ -1,82 +1,103 @@
 # Transit Camp
 
-A Windows app that replaces the paper register at a military transit camp. It shows who is in camp, records arrivals and departures, suggests a bed and makes the daily report. It works without internet.
+Soldiers arrive at a transit camp, stay a few nights and move on. Someone at the desk has to know who is here, which bed they have and when they leave.
 
-![The In camp screen](docs/guide/home.png)
+This app does that job instead of the paper register. It runs on one Windows laptop and never needs the internet.
 
-## Use the app
+![The first screen: everyone in camp, with their bed and when they should leave](docs/guide/home.png)
 
-1. Get `TransitCamp_v1.1.0.zip` and extract it.
-2. Open the **Transit Camp** folder and double-click **Transit Camp**.
-3. Choose a password. Your username is `admin`.
+## Find what you need
 
-You need Windows 10 or 11 (64-bit). There is nothing to install.
+| I want to | Go to |
+|---|---|
+| Start using the app | [Get started](#get-started) |
+| Learn how to do something, with pictures | [User guide (PDF)](docs/User%20guide.pdf) |
+| See what the app can do | [What it does](#what-it-does) |
+| Get a quick answer | [Common questions](#common-questions) |
+| Fix a problem | [Troubleshooting](TROUBLESHOOTING.md) |
+| Prepare the app for another laptop | [Making the ZIP](docs/PACKAGING.md) |
+| Change the code | [For developers](#for-developers) |
 
-The [user guide](docs/User%20guide.pdf) explains every task with pictures, from adding a soldier to taking a backup. In the app, click **Help** or press F1 to open it.
+## Get started
+
+You need a laptop with Windows 10 or 11 (64-bit). There is nothing to install.
+
+1. Copy `TransitCamp_v1.1.0.zip` to the laptop. Right-click it and choose **Extract All**.
+2. Move the **Transit Camp** folder to the Desktop or Documents.
+3. Open it and double-click **Transit Camp**, the green icon with a tent.
+4. Choose a password. Your username is `admin`.
+
+Write the password down and lock it away. Then set up your own buildings and beds: the app offers this the first time you log in.
+
+The ZIP is not on this page. Ask whoever gave you the app, or [make it yourself](docs/PACKAGING.md).
 
 ## What it does
 
-- Lists everyone in camp, with their bed and when they should leave. You can sort, filter and print the list.
-- Takes a scanned label or an Army No in one box and opens the right screen.
-- Marks someone as left with one click, and can undo it.
-- Fills in the date, the time and a free bed that suits the rank. You can change any of them.
-- Makes a daily report as a PDF: a one-page overview, or a detailed one with every name.
-- Backs up every day, and reminds an admin once a week to copy a backup to a USB drive.
-- Has soft colours for indoors and strong ones for sunlight.
+**When someone arrives**, scan their label or type their Army No. If they have been here before, the app already knows them. The date, the time and a free bed for their rank are filled in, and you can change any of them.
 
-A USB barcode scanner is optional. It needs no driver. The app was made with the Symbol LS2208 in mind, which reads the striped barcode but not the square QR code.
+![Registering a new soldier](docs/guide/register.png)
+
+**When someone leaves**, click **Mark left** on their row. If it was the wrong person, click **Undo**.
+
+**During the day**, the first screen shows who is due to leave and who is overdue. You can sort the list, filter it and print it.
+
+**At the end of the day**, print the daily report. The overview is one page of numbers. The detailed one also has every name.
+
+![The daily report](docs/guide/report.png)
+
+**Without being asked**, the app makes a backup every day. Once a week it reminds an admin to copy one to a USB drive.
+
+**Out in the sun**, click **Outdoor view** for stronger colours.
+
+## Common questions
+
+**Do I need a barcode scanner?**
+No, you can always type the Army No. If you have a USB scanner, plug it in and it works. The app was made with the Symbol LS2208 in mind. It reads the striped barcode on the label, but not the square code.
+
+**What if the power goes off?**
+Everything you saved is still there.
+
+**Can two laptops share the records?**
+No. Each laptop has its own.
+
+**I am stuck. Where is the help?**
+Click **Help** in the top right corner of any screen, or press F1.
+
+The [user guide](docs/User%20guide.pdf) answers more questions on page 16.
 
 ## Keep the records safe
 
-All records are in the `data` folder next to the app. Names, Army Nos, mobile and identity card numbers are encrypted there, and the key is in the same folder, in the hidden file `.keyfile`. So anyone who has the whole folder, or a backup, can read the records.
+Everything is in the `data` folder next to the app. Treat that folder like the paper register.
 
-Printed reports, PDFs and Excel exports are not encrypted.
+- Names, Army Nos, mobile and identity card numbers are encrypted, but the key is in the same folder. Anyone who has the whole folder, or a backup, can read them.
+- Printed reports, PDFs and Excel files are not encrypted.
+- Never put the `data` folder, a backup or an export online.
 
-Never put the `data` folder, a backup or an export on GitHub.
+## For developers
 
-## Work on the code
+You need Python 3.10 or newer, and internet for the first setup. Run these from the project folder:
 
-You need Python 3.10 or newer, and internet for the first setup.
-
-| To do this | Run this |
+| To | Run |
 |---|---|
 | Set up | `setup.bat` |
 | Start the app | `run.bat` |
 | Run the tests | `venv\Scripts\python -m unittest` |
 | Add five demo people | `venv\Scripts\python demo_data.py` |
-| Remove them again | `venv\Scripts\python demo_data.py remove` |
-| Make the ZIP to hand over | `venv\Scripts\python build_zip.py` ([more](docs/PACKAGING.md)) |
-| Make the user guide again | `venv\Scripts\python docs/guide/make_guide.py` |
+| Remove them | `venv\Scripts\python demo_data.py remove` |
+| Make the ZIP | `venv\Scripts\python build_zip.py` |
+| Make the user guide PDF | `venv\Scripts\python docs/guide/make_guide.py` |
 
 The tests use a temporary folder and never touch real records.
 
-### Where things are
+The app is written in Python. CustomTkinter draws the screens and SQLite stores the records. `python-barcode` and `qrcode` make the labels, and PyInstaller turns it all into a Windows program.
 
 | Folder | What is in it |
 |---|---|
-| `app/ui` | The screens. `app_window.py` is the main window, `in_camp_frame.py` the first screen |
+| `app/ui` | The screens |
 | `app/services` | The rules: arrivals, beds, reports, labels, logins, exports |
-| `app/database` | The tables, reading and writing records, backups |
-| `app/utils` | Encryption, checking what was typed, dates |
-| `docs` | User guide, packaging and the testing checklist |
-| `tests` | Automatic tests |
+| `app/database` | The tables and the backups |
+| `app/utils` | Encryption, dates, and checks on what people type |
+| `tests` | The automatic tests |
+| `docs` | The user guide, packaging notes and [testing checklist](docs/TESTING_CHECKLIST.md) |
 
-It is written in Python with CustomTkinter for the screens and SQLite for the records. Labels use `python-barcode` and `qrcode`, and PyInstaller makes the finished program.
-
-### Tables
-
-| Table | One row for each |
-|---|---|
-| `soldiers` | soldier, with a number such as `TC-202612-00001` |
-| `visits` | stay in camp: arrival, departure, bed, expected date and remark. Someone is in camp while `despatch_date` is empty |
-| `users` | person who can log in, as `admin` or `operator` |
-| `audit_log` | action, with who did it and when |
-| `settings` | choice the app remembers, such as the buildings |
-
-The full list of columns is in [schema.py](app/database/schema.py).
-
-## More
-
-- [Troubleshooting](TROUBLESHOOTING.md)
-- [Testing checklist](docs/TESTING_CHECKLIST.md)
-- [Licence](LICENSE.md)
+The licence is in [LICENSE.md](LICENSE.md).
