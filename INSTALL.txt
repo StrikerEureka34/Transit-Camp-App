@@ -84,12 +84,11 @@ Problem: Barcode reader does not work
   → Scan the STRIPED barcode, not the square QR code.
   → Scan a printed label. Many readers cannot read a screen.
   → Unplug the reader and plug it in again.
-  → You can always type the System ID manually instead.
+  → You can always type the Army No instead.
 
 Problem: Print does not work
   → Make sure you have a printer set up in Windows.
-  → The app sends QR labels to your default Windows
-    printer. Check Settings → Printers & Scanners.
+  → Check Settings → Printers & Scanners.
 
 For more detailed help, open:  TROUBLESHOOTING.md
 

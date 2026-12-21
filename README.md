@@ -6,25 +6,24 @@
 
 ## Overview
 
-This system replaces manual register-based tracking at military transit camps. When a soldier first registers, a unique ID and QR code are generated. On subsequent visits, scanning the QR instantly retrieves their full history.
+This app replaces the paper register at a transit camp. It shows who is in camp, records arrivals and departures, suggests a bed, and makes the daily report. Each soldier gets a printed label, so the next visit starts with one scan.
 
 ### Key Features
 
 | Feature | Description |
 |---|---|
-| **Soldier Registration** | Capture all personal and visit details, auto-generate unique System ID |
-| **QR Code Generation** | Printable QR labels with soldier info, sent to Windows printer automatically |
-| **Label Scanning** | USB barcode reader for instant record retrieval with back/reset controls |
-| **Windows Print** | Barcode and ID only (no personal details) sent directly to the Windows print dialog on registration and on demand |
-| **Visit Tracking** | Full history of all visits per soldier, with **Mark as Left** for departures |
-| **Date & Time Pickers** | Calendar dropdown for dates, 24-hour box for times (type `0800` or `08:00`) |
-| **Auto Stay Duration** | Duration between reporting and dispatch dates calculated automatically |
-| **Search** | Search by Army No, Name, System ID, Rank, or Formation |
-| **Export** | CSV, Excel, and ZIP bundle export of all data |
-| **Admin Panel** | User management, audit logs, data export |
-| **Backup & Restore** | One-click backup; every backup is checked before it is saved or restored |
-| **Security** | Role-based access, password hashing (PBKDF2), field-level encryption (Fernet) |
-| **Offline Operation** | Works completely offline after initial setup |
+| **In camp now** | The home screen: who is here, their bed, and who is due or overdue. Sort, filter and print it |
+| **One box for scan or Army No** | Opens the right screen: their page, a new arrival, or registration |
+| **Mark left** | One click, with Undo |
+| **Beds** | The app suggests the first free bed that suits the rank. You can always pick or type another |
+| **Buildings** | An admin sets the buildings, number of beds and who they are for |
+| **Daily report** | Overview on one page, or Detailed with every name. Saved as PDF, ready to print |
+| **Labels** | Barcode and ID only, no personal details, sent to the Windows print window |
+| **Search** | By name, Army No, rank, unit or mobile, with everyone's full visit history |
+| **Backup** | Made every day by itself. Reminds an admin to copy one to a USB drive |
+| **Indoor and Outdoor view** | Soft light colours for indoors, strong contrast for sunlight |
+| **Security** | Logins, admin and operator roles, passwords stored safely, personal details encrypted |
+| **Offline** | No internet needed after setup |
 
 ---
 
@@ -99,22 +98,25 @@ Recruitment_App_Project/
 │   │
 │   ├── services/
 │   │   ├── auth_service.py    # Login, user management, RBAC
-│   │   ├── soldier_service.py # Business logic orchestration
-│   │   ├── qr_service.py      # QR generation, label creation, scanning
+│   │   ├── soldier_service.py # Arrivals, departures, beds, buildings
+│   │   ├── qr_service.py      # Labels
+│   │   ├── report_service.py  # Daily report and in-camp list as PDF pages
 │   │   └── export_service.py  # CSV / Excel / ZIP export
 │   │
 │   ├── ui/
-│   │   ├── app_window.py      # Main window, sidebar, navigation history
+│   │   ├── app_window.py      # Main window, top menu, messages
 │   │   ├── login_frame.py     # Login screen
-│   │   ├── dashboard_frame.py # Dashboard with stats & quick actions
-│   │   ├── register_frame.py  # Soldier registration (date/time pickers)
-│   │   ├── scan_frame.py      # Barcode reader / manual ID lookup
-│   │   ├── search_frame.py    # Search with results table + ZIP export
-│   │   ├── soldier_detail_frame.py  # Soldier details + visit history
-│   │   ├── admin_frame.py     # User mgmt, logs, export
-│   │   ├── backup_frame.py    # Backup, restore & data export
+│   │   ├── in_camp_frame.py   # Home: who is in camp, scan box
+│   │   ├── arrival_frame.py   # Someone who has been here before
+│   │   ├── register_frame.py  # Someone new
+│   │   ├── search_frame.py    # Everyone who was ever here
+│   │   ├── report_frame.py    # Daily report
+│   │   ├── soldier_detail_frame.py  # One soldier: details and visits
+│   │   ├── admin_frame.py     # Users, beds, activity, export
+│   │   ├── backup_frame.py    # Backup, restore, copy to USB
 │   │   └── components/
-│   │       ├── styled_widgets.py    # Reusable UI (pop-ups, DatePicker…)
+│   │       ├── styled_widgets.py    # Lists, pop-ups, buttons, date box
+│   │       ├── forms.py             # Details, visit and building forms
 │   │       └── qr_print_dialog.py   # QR print preview + Windows print
 │   │
 │   └── utils/
@@ -126,7 +128,8 @@ Recruitment_App_Project/
 │   ├── transit_camp.db        # SQLite database
 │   ├── .keyfile               # Encryption key (hidden)
 │   ├── backups/               # Backup ZIP files
-│   ├── qr_codes/              # Generated QR images
+│   ├── qr_codes/              # Label images
+│   ├── reports/               # Daily report and in-camp PDFs
 │   └── exports/               # Exported CSV / Excel / ZIP files
 │
 └── docs/
@@ -165,8 +168,9 @@ Recruitment_App_Project/
 | despatch_time | TEXT |
 | stay_duration | TEXT |
 | mode_of_dispatch | TEXT |
-| bed_no | TEXT |
+| bed_no | TEXT, e.g. `Barrack A-7` |
 | remark | TEXT |
+| expected_date | TEXT (DD-MM-YYYY), blank if not known |
 | created_at | TEXT |
 | created_by | INTEGER FK |
 
@@ -191,6 +195,12 @@ Recruitment_App_Project/
 | details | TEXT |
 | timestamp | TEXT |
 
+### `settings`- Choices kept by the app
+| Column | Type |
+|---|---|
+| key | TEXT PK, e.g. `buildings` |
+| value | TEXT |
+
 ---
 
 ## Security
@@ -209,49 +219,48 @@ Recruitment_App_Project/
 
 ## Usage Guide
 
-### Registering a New Soldier
-1. Click **Register** in sidebar
-2. Fill in personal details (Army No, Rank, Name, etc.)
-3. Pick dates using the **calendar dropdown** (click the 📅 button)
-4. Type times in 24-hour form: `0800` or `08:00`
-5. **Stay duration is calculated automatically** when both dates are set
-6. Click **Register & Generate QR**
-7. The **Windows print dialog** opens automatically so you can print the barcode (code and ID only)
-8. A preview dialog also appears with options to Open File / Open Folder
+### Someone arrives
+1. On **In camp**, scan the label or type the Army No, then press Enter
+2. Been here before: check the details, then click **Save arrival**
+3. New: the **Register** screen opens with the Army No filled in. Add the name, rank and mobile, then click **Register**
+4. Today's date, the time and a free bed are already filled in. Change any of them if needed
 
-### Scanning a Label
-1. Plug in the USB barcode reader
-2. Click **Scan Label** in sidebar
-3. Scan the **striped barcode** on the printed label (1D readers cannot read the QR code)
-4. The soldier's info appears automatically
-5. Choose an action:
-   - **View Details**- open the full soldier record
-   - **Print Code**- print the barcode and ID only
-   - **Scan Again**- reset and scan the next label
-6. Press **← Back** to return to the previous page (or reset if results are showing)
+Scan the **striped barcode** on the printed label. Laser readers cannot read the square QR code.
 
-### Manual Lookup
-- Go to **Scan Label** → type the System ID → press Enter or click Look Up
-- Or go to **Search** → search by Army No, Name, etc.
+### Someone leaves
+Click **Mark left** on their row. Clicked the wrong one? **Undo** is at the bottom of the window.
+**Change time or travel** is next to it, for the exact time or how they travelled.
 
-### Exporting Data
-- **Search page** → click ** Export ZIP** to bundle current results
-- **Backup page** → click **Export All (ZIP)** or **Export Excel** for full data export
-- **Admin Panel** → export CSV or Excel for soldiers / visits
+**Expected to leave** is only a plan. It shows who is due or overdue, and nobody is marked as left by it.
 
-### Backup & Restore
-1. Go to **Backup** in sidebar
-2. Click **Create Backup Now**
-3. Backup ZIP is saved to `data/backups/`
-4. Copy ZIP to external drive for safekeeping
-5. To restore: select a backup from the list and click **Restore**, then log in again
+### Finding people in a long list
+- Click a column heading to sort. Click again to reverse it, and once more for the usual order
+- Use **Show** to see only some people: overdue, due today, no bed, one rank group or one building
+- Lists longer than 50 have **Next page** at the bottom
+- **Print this list** prints the people you are looking at, on every page, in the same order
 
-A backup ZIP holds the records *and* the key that opens them, so keep the drive locked away.
+### Beds and buildings
+Admin: **Admin**, then **Beds**. Add, edit, move up or remove buildings. The top one fills up first.
+The app comes with an example camp: Barrack A and B with 30 beds, and 10 each for JCOs and Officers.
+A tent or a shared bed is fine too: choose **Other**, or pick a bed that is taken. The app tells you, but does not stop you.
+
+### Daily report
+Open **Daily report** and pick a day.
+- **Overview**: strength, beds and overdue people on one page
+- **Detailed**: the same, then everyone who arrived, left or stayed
+
+**Open to print or save** makes a PDF in `data/reports/`. These PDFs are not locked, so keep them safe.
+
+### Backup and restore
+- The app makes a backup every day it is opened and keeps the last 30. Your own backups are never removed
+- On **Backup**, use **Copy to a USB drive** once a week. The app reminds you
+- To restore, pick a backup from the list and click **Restore**, then log in again
+
+A backup holds the records *and* the key that opens them, so keep the drive locked away.
 The data that was replaced stays in `data/` as `*.before_restore`.
 
-### When a Soldier Leaves
-Open the soldier, then click **Mark as Left** on the visit. Use **Edit** to correct a visit.
-If a returning soldier is registered again, the app offers to open their existing record.
+### Exporting data
+Admin: **Admin**, then **Export**, for everyone. Or **Search**, then **Export these**, for the people found.
 
 ### Creating the Distributable ZIP
 To share this application with others:

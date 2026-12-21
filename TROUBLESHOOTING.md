@@ -45,15 +45,15 @@ Should show `Python 3.10.x` or higher.
 
 ### 3. Barcode reader not working
 
-**Problem:** Scanning a label does nothing on the Scan Label page.
+**Problem:** Scanning a label does nothing on the In camp screen.
 
 **Solutions:**
 1. **Scan the striped barcode**, not the square QR code – 1D laser readers cannot read QR codes
 2. **Scan a printed label** – many laser readers cannot read a screen
-3. **Old label with no stripes?** Open the soldier's details and click **Print Code**
-4. **Click the scan box** on the Scan Label page, then scan again
+3. **Old label with no stripes?** Open the soldier's page and click **Print label**
+4. **Click the scan box** on the In camp screen, then scan again
 5. **Test the reader in Notepad** – it should type the ID. If not, re-plug it or try another USB port
-6. **Type the System ID** by hand and press Enter
+6. **Type the Army No** by hand and press Enter
 
 ---
 
@@ -77,14 +77,14 @@ Should show `Python 3.10.x` or higher.
 
 ### 5. Barcode not printing
 
-**Problem:** Print Code button doesn't work or no dialog appears.
+**Problem:** Print label button doesn't work or no dialog appears.
 
 **Solutions:**
 - The app uses the **Windows native print dialog** — make sure you have at least one printer configured in **Settings → Printers & Scanners**
 - If Windows asks "How do you want to open this file?", choose **Windows Photo Viewer** or **Photos**, then print from there
 - If the only printer listed is **Microsoft Print to PDF**, no real printer is installed yet
 - Print images (`..._print.png`) are stored in `data\qr_codes\` — you can open and print them manually
-- If `os.startfile` fails, the app shows a print error; use **Show Code → Open File** instead
+- If the app shows a print error, use **Show label** on the soldier's page and open the file from there
 
 **Auto-print on registration:**
 - After registering a soldier, the print dialog opens automatically
@@ -145,7 +145,7 @@ venv\Scripts\python -m pip install openpyxl
 **Problem:** The calendar does not appear, or a time is refused.
 
 **Solutions:**
-- Click the **📅 button** next to the date field (not the text field itself)
+- Click the small button next to the date box
 - Type times in 24-hour form: `0800` or `08:00`
 - If the calendar popup is off-screen, try maximizing the app window
 - You can also type dates manually in `DD-MM-YYYY` format
@@ -154,7 +154,7 @@ venv\Scripts\python -m pip install openpyxl
 
 ### 11. ZIP export fails or is empty
 
-**Problem:** Export ZIP button doesn't produce a file, or the ZIP is empty.
+**Problem:** Export button doesn't produce a file, or the ZIP is empty.
 
 **Solutions:**
 - Ensure there is at least one soldier registered in the system
@@ -164,17 +164,27 @@ venv\Scripts\python -m pip install openpyxl
 
 ---
 
-### 12. "← Back" on scan page resets instead of going back
+### 12. No bed is suggested, or the beds are wrong
 
-**This is by design.** The Back button in the scan page works in two stages:
-1. **First click:** If scan results are showing, it clears them and resets the scan page
-2. **Second click:** If the page is already clean, it navigates to the previous page
+**Problem:** The bed box is empty, or the buildings do not match your camp.
 
-Use the **sidebar navigation** buttons to go directly to any page.
+**Solutions:**
+- Every bed for that rank is taken. Pick another building, or choose **Other** and type a place such as `Tent 2`
+- An admin can change the buildings in **Admin → Beds**
+- Someone who has left is still in the list? Click **Mark left** and their bed is free again
 
 ---
 
-### 13. "Cannot open the records" when starting
+### 13. Someone is missing from the In camp list
+
+**Solutions:**
+- Check that **Show** says **Everyone**
+- Look at the next pages: a long list shows 50 people at a time
+- Look them up in **Search**. If it says **Left**, open them and click **New arrival**
+
+---
+
+### 14. "Cannot open the records" when starting
 
 **Problem:** The key file `data\.keyfile` is missing or belongs to another copy of the app.
 
@@ -205,7 +215,7 @@ If none of the above solutions work:
 If the database is corrupted:
 
 1. Check `data\backups\` for recent backup files
-2. Use the **Backup & Restore** feature (if the app starts)
+2. Use the **Backup** screen (if the app starts)
 3. Or manually, with the app **closed**:
    - Copy a backup ZIP to a temporary location
    - Extract `transit_camp.db` and `.keyfile`
