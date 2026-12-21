@@ -1,10 +1,12 @@
 """
 Entry point for the Military Transit Camp Management System.
 """
+import ctypes
 import os
 import sqlite3
 import sys
 import traceback
+from ctypes import wintypes
 from datetime import datetime
 
 # Ensure the project root is on sys.path
@@ -21,7 +23,6 @@ def already_open() -> bool:
     """Double-clicked twice? Bring the open window to the front instead of starting another."""
     if sys.platform != 'win32':
         return False
-    import ctypes
     from app.config import APP_NAME
     kernel, user = ctypes.WinDLL('kernel32', use_last_error=True), ctypes.windll.user32
     kernel.CreateMutexW(None, False, 'Local\\TransitCamp')      # Windows removes it when the app closes
@@ -95,12 +96,20 @@ def open_window():
         return AppWindow()
 
 
+def screen_space() -> tuple[int, int]:
+    """The screen without the task bar, in real dots. winfo_screenheight() is no use here:
+    it leaves out the Windows zoom (125%, 200%), and get_window_scaling() already counts it."""
+    area = wintypes.RECT()
+    ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0)      # SPI_GETWORKAREA
+    return area.right - area.left, area.bottom - area.top
+
+
 def fit_small_screen(app):
     """Make everything a little smaller when the smallest window would not fit the screen."""
     from app.config import MIN_HEIGHT, MIN_WIDTH
     scale = ctk.ScalingTracker.get_window_scaling(app)
-    factor = min(app.winfo_screenwidth() / (MIN_WIDTH * scale),
-                 (app.winfo_screenheight() - 80 * scale) / (MIN_HEIGHT * scale))    # 80: title and task bar
+    width, height = screen_space()
+    factor = min(width / (MIN_WIDTH * scale), (height - 32 * scale) / (MIN_HEIGHT * scale))     # 32: title bar
     if factor < 1:
         ctk.set_widget_scaling(max(factor, 0.6))
         ctk.set_window_scaling(max(factor, 0.6))
@@ -115,6 +124,8 @@ def main():
             sys.exit(run())
         if already_open():
             return
+        # Without this, run.bat shows Python's icon on the task bar
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('TransitCamp')
         app = open_window()
     except Exception as e:
         if not isinstance(e, PermissionError):
@@ -129,8 +140,6 @@ def main():
         app.notify("Something went wrong. Please try again. Details are in data\\error_log.txt.")
 
     app.report_callback_exception = problem
-    if getattr(sys, 'frozen', False):
-        app.iconbitmap(sys.executable)
     fit_small_screen(app)
     app.after(100, lambda: app.state('zoomed'))
     app.protocol("WM_DELETE_WINDOW", lambda: _on_close(app))

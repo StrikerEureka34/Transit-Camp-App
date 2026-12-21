@@ -1,4 +1,5 @@
 """A new laptop with nobody to help: first start, the clock, problems at start and the two views."""
+import ctypes
 import os
 import sqlite3
 import tkinter
@@ -195,15 +196,19 @@ class SmallScreens(UITest):
         import customtkinter as ctk
         scale = ctk.ScalingTracker.get_window_scaling(self.app)
         with patch.object(ctk, 'set_widget_scaling') as widgets, patch.object(ctk, 'set_window_scaling'):
-            for width, height, expected in ((1920, 1080, None), (1366, 768, 688 / 700), (1024, 600, 520 / 700)):
+            for width, height, expected in ((1920, 1032, None), (1366, 720, 688 / 700), (1024, 552, 520 / 700)):
                 widgets.reset_mock()
-                with patch.object(AppWindow, 'winfo_screenwidth', lambda s: width * scale), \
-                        patch.object(AppWindow, 'winfo_screenheight', lambda s: height * scale):
+                with patch.object(main, 'screen_space', lambda: (width * scale, height * scale)):
                     main.fit_small_screen(self.app)
                 if expected is None:
                     widgets.assert_not_called()
                 else:
                     self.assertAlmostEqual(widgets.call_args.args[0], expected, 2)
+
+    def test_the_screen_is_measured_in_real_dots(self):
+        # With Windows zoom, half the size here would make all text tiny
+        screen = ctypes.windll.gdi32.GetDeviceCaps(ctypes.windll.user32.GetDC(0), 118)      # real width
+        self.assertGreater(main.screen_space()[0], screen * .9)
 
 
 if __name__ == '__main__':
