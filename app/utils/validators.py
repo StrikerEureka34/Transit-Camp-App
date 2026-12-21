@@ -16,6 +16,17 @@ def normalise_time(value: str) -> str:
     return f"{value[:2]}:{value[2:]}" if re.fullmatch(r'\d{4}', value) else value
 
 
+def normalise_date(value: str) -> str:
+    """Accept dates typed without dashes: 21/12/26, 21.12.2026 or 211226 -> 21-12-2026."""
+    value = (value or '').strip()
+    m = (re.fullmatch(r'(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})', value)
+         or re.fullmatch(r'(\d{2})(\d{2})(\d{4}|\d{2})', value))
+    if not m:
+        return value
+    day, month, year = m.groups()
+    return f"{day:0>2}-{month:0>2}-{year if len(year) == 4 else '20' + year}"
+
+
 def validate_army_no(value: str):
     if not value or not value.strip():
         return False, "Army No is required"
@@ -36,7 +47,7 @@ def validate_name(value: str):
 
 def validate_mobile(value: str):
     if not value or not value.strip():
-        return False, "Mobile No is required"
+        return True, ""      # optional: can be added later
     cleaned = re.sub(r'[\s\-+]', '', value.strip())
     if not cleaned.isdigit():
         return False, "Mobile No must contain only digits"

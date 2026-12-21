@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS visits (
     mode_of_dispatch  TEXT,
     bed_no            TEXT,
     remark            TEXT,
+    expected_date     TEXT,
     created_at        TEXT    NOT NULL,
     created_by        INTEGER,
     FOREIGN KEY (soldier_id) REFERENCES soldiers(id),
@@ -61,6 +62,11 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 
 -- ── Indexes ──────────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_soldiers_system_id  ON soldiers(system_id);
 CREATE INDEX IF NOT EXISTS idx_soldiers_army_no    ON soldiers(army_no);
 CREATE INDEX IF NOT EXISTS idx_visits_soldier_id   ON visits(soldier_id);

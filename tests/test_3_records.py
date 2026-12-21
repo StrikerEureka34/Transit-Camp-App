@@ -6,7 +6,7 @@ from tests import fresh_app, soldier
 
 
 def visit(**changes):
-    return {'reporting_date': '20-12-2026', 'reporting_time': '08:00', **changes}
+    return {'reporting_date': '20-12-2025', 'reporting_time': '08:00', **changes}
 
 
 class Records(unittest.TestCase):
@@ -28,17 +28,17 @@ class Records(unittest.TestCase):
         self.assertEqual((v['despatch_date'], v['despatch_time'], v['stay_duration']), ('', '', ''))
 
     def test_duration_is_worked_out_on_save(self):
-        v = self.visits(self.register(despatch_date='23-12-2026', despatch_time='10:00'))[0]
+        v = self.visits(self.register(despatch_date='23-12-2025', despatch_time='10:00'))[0]
         self.assertEqual(v['stay_duration'], '3 day(s), 2 hr(s)')
 
     def test_impossible_departures_are_refused_everywhere(self):
         s = self.register()
         first = self.visits(s)[0]['id']
-        for bad in ({'despatch_date': '01-12-2026', 'despatch_time': '10:00'},
+        for bad in ({'despatch_date': '01-12-2025', 'despatch_time': '10:00'},
                     {'despatch_date': '32/13/xx', 'despatch_time': '10:00'},
                     {'despatch_date': '31-02-2027', 'despatch_time': '10:00'},
-                    {'despatch_date': '23-12-2026', 'despatch_time': '25:00'},
-                    {'despatch_date': '23-12-2026', 'despatch_time': ''},
+                    {'despatch_date': '23-12-2025', 'despatch_time': '25:00'},
+                    {'despatch_date': '23-12-2025', 'despatch_time': ''},
                     {'despatch_date': '', 'despatch_time': '10:00'}):
             with self.subTest(bad):
                 self.assertFalse(self.svc.register_soldier(soldier(army_no='999X', **bad))[0])
@@ -50,15 +50,15 @@ class Records(unittest.TestCase):
     def test_departure_can_be_added_later(self):
         s = self.register(bed_no='12')
         v = self.visits(s)[0]
-        ok, msg = self.svc.update_visit(v['id'], {**v, 'despatch_date': '21-12-2026', 'despatch_time': '09:00'})
+        ok, msg = self.svc.update_visit(v['id'], {**v, 'despatch_date': '21-12-2025', 'despatch_time': '09:00'})
         self.assertTrue(ok, msg)
         after = self.visits(s)
         self.assertEqual(len(after), 1)
         self.assertEqual((after[0]['stay_duration'], after[0]['bed_no']), ('1 day(s), 1 hr(s)', '12'))
 
     def test_dates_and_times_are_stored_in_one_format(self):
-        v = self.visits(self.register(reporting_date='1-2-2026', reporting_time='0805'))[0]
-        self.assertEqual((v['reporting_date'], v['reporting_time']), ('01-02-2026', '08:05'))
+        v = self.visits(self.register(reporting_date='1-2-2025', reporting_time='0805'))[0]
+        self.assertEqual((v['reporting_date'], v['reporting_time']), ('01-02-2025', '08:05'))
 
     # ── Soldiers ──────────────────────────────────────────────────────────
 

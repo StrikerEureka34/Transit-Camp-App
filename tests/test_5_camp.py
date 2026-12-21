@@ -1,0 +1,133 @@
+"""Who is in camp, departures, expected dates and beds."""
+import sqlite3
+import unittest
+from contextlib import closing
+from datetime import date, timedelta
+
+from tests import config, drop_connections, fresh_app, soldier
+
+
+def day(offset=0):
+    return (date.today() + timedelta(days=offset)).strftime('%d-%m-%Y')
+
+
+class CampTest(unittest.TestCase):
+    def setUp(self):
+        self.auth, self.svc = fresh_app()
+
+    def arrive(self, army_no, **changes):
+        ok, msg, sid = self.svc.register_soldier(
+            soldier(army_no=army_no, reporting_date=day(-2), **changes))
+        self.assertTrue(ok, msg)
+        return self.svc.open_visit(self.svc.get_soldier_by_system_id(sid)['id'])
+
+
+class InCamp(CampTest):
+    def test_list_is_in_bed_order_with_days_and_lateness(self):
+        for army_no, bed, expected in (('1A', '10', day(-1)), ('2B', '', ''), ('3C', '2', day()), ('4D', 'Tent', day(1))):
+            self.arrive(army_no, bed_no=bed, expected_date=expected)
+        self.assertEqual([(v['army_no'], v['days'], v['late']) for v in self.svc.in_camp()],
+                         [('3C', 2, 0), ('1A', 2, 1), ('4D', 2, -1), ('2B', 2, None)])
+
+    def test_mark_left_and_undo(self):
+        v = self.arrive('1A', bed_no='1')
+        self.assertTrue(self.svc.mark_left(v['id'])[0])
+        self.assertEqual(self.svc.in_camp(), [])
+        left = self.svc.db.get_visit(v['id'])
+        self.assertEqual(left['despatch_date'], day())
+        self.assertTrue(left['stay_duration'])
+        self.assertFalse(self.svc.mark_left(v['id'])[0])
+        self.assertTrue(self.svc.undo_left(v['id'])[0])
+        self.assertEqual(self.svc.db.get_visit(v['id']), v)
+
+    def test_mark_left_works_when_the_arrival_time_is_ahead_of_the_clock(self):
+        _, _, sid = self.svc.register_soldier(soldier(reporting_date=day(), reporting_time='23:59'))
+        v = self.svc.open_visit(1)
+        self.assertTrue(self.svc.mark_left(v['id'])[0])
+        self.assertNotEqual(self.svc.db.get_visit(v['id'])['stay_duration'], 'Invalid dates')
+
+    def test_a_soldier_is_in_camp_only_once(self):
+        v = self.arrive('1A')
+        new = {'soldier_id': v['soldier_id'], 'reporting_date': day(), 'reporting_time': '0800'}
+        self.assertFalse(self.svc.add_visit(new)[0])
+        self.svc.mark_left(v['id'])
+        self.assertTrue(self.svc.add_visit(new)[0])
+        self.assertFalse(self.svc.undo_left(v['id'])[0])
+        self.assertEqual(len(self.svc.in_camp()), 1)
+
+    def test_plans_are_not_departures(self):
+        v = self.arrive('1A', expected_date=day(3))
+        self.assertEqual(len(self.svc.in_camp()), 1)
+        ok, msg = self.svc.update_visit(v['id'], {**v, 'despatch_date': day(3), 'despatch_time': '08:00'})
+        self.assertFalse(ok)
+        self.assertIn('Expected to leave', msg)
+        self.assertFalse(self.svc.update_visit(v['id'], {**v, 'expected_date': day(-5)})[0])
+
+    def test_scan_or_army_number_finds_the_soldier(self):
+        v = self.arrive('12345-67a')
+        sid = self.svc.get_all()[0]['system_id']
+        for text in (sid, sid.lower(), 'TC-2026' + sid, '1234567A', ' 12345 67a '):
+            self.assertEqual(self.svc.find(text)['id'], v['soldier_id'], text)
+        for text in ('TC-209901-00001', '999X'):
+            self.assertIsNone(self.svc.find(text), text)
+
+    def test_only_army_no_rank_and_name_are_needed(self):
+        self.assertTrue(self.svc.register_soldier(soldier(mobile_no='', fmn=''))[0])
+
+    def test_dates_can_be_typed_in_the_usual_ways(self):
+        for i, text in enumerate(('5/3/2025', '05.03.25', '050325', '05032025', '05-03-2025')):
+            _, msg, sid = self.svc.register_soldier(soldier(army_no=f'{i}XY', reporting_date=text))
+            self.assertIsNotNone(sid, msg)
+            self.assertEqual(self.svc.get_visits(i + 1)[0]['reporting_date'], '05-03-2025')
+
+
+class Beds(CampTest):
+    def test_lowest_free_bed_is_suggested_with_or_without_a_total(self):
+        self.assertEqual((self.svc.beds()['next'], self.svc.beds()['total']), ('1', 0))
+        one = self.arrive('1A', bed_no='01')
+        self.arrive('2B', bed_no='3')
+        self.assertEqual(self.svc.beds()['next'], '2')
+        self.assertTrue(self.svc.set_bed_total('3')[0])
+        self.assertEqual(self.svc.beds()['free'], 1)
+        self.arrive('3C', bed_no='2')
+        beds = self.svc.beds()
+        self.assertEqual((beds['next'], beds['free'], beds['taken']['1']), ('', 0, 'Sep Test Soldier'))
+        self.svc.mark_left(one['id'])
+        self.assertEqual(self.svc.beds()['next'], '1')
+
+    def test_a_bed_can_be_shared_but_is_flagged(self):
+        self.arrive('1A', bed_no='5')
+        self.arrive('2B', bed_no='05')
+        self.arrive('3C')
+        self.arrive('4D')
+        self.assertEqual([v['shared'] for v in self.svc.in_camp()], [True, True, False, False])
+
+    def test_bad_totals_are_refused(self):
+        for text in ('', 'x', '-1', '4.5'):
+            self.assertFalse(self.svc.set_bed_total(text)[0])
+
+
+class OlderRecords(unittest.TestCase):
+    def test_older_database_is_backed_up_then_upgraded(self):
+        _, svc = fresh_app()
+        svc.register_soldier(soldier())
+        svc.register_soldier(soldier(army_no='2B', despatch_date='23-12-2025', despatch_time='08:00'))
+        before = svc.get_visits(1)
+        drop_connections()
+        with closing(sqlite3.connect(config.DB_PATH)) as conn:
+            conn.execute('ALTER TABLE visits DROP COLUMN expected_date')
+            conn.execute('DROP TABLE settings')
+            conn.commit()
+        from app.database.backup import list_backups
+        from app.services.soldier_service import SoldierService
+        svc = SoldierService()
+        self.assertEqual(len(list_backups()), 1)
+        self.assertEqual([v['army_no'] for v in svc.in_camp()], ['1234567A'])
+        self.assertEqual({**svc.get_visits(1)[0], 'expected_date': before[0]['expected_date']}, before[0])
+        drop_connections()
+        SoldierService()
+        self.assertEqual(len(list_backups()), 1)          # only once
+
+
+if __name__ == '__main__':
+    unittest.main()

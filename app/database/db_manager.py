@@ -49,6 +49,15 @@ class DatabaseManager:
         conn = self._get_conn()
         conn.executescript(SCHEMA_SQL)
         conn.commit()
+        columns = [r['name'] for r in conn.execute("PRAGMA table_info(visits)")]
+        if 'expected_date' not in columns:        # records from an older version
+            from app.database.backup import create_backup
+            try:
+                create_backup()
+            except (OSError, ValueError):
+                pass    # adding an empty column changes no records, so carry on
+            conn.execute("ALTER TABLE visits ADD COLUMN expected_date TEXT")
+            conn.commit()
 
     def close(self):
         if self._conn:
@@ -253,10 +262,10 @@ class DatabaseManager:
     @staticmethod
     def _insert_visit(conn, data: dict) -> int:
         cols = ('reporting_date', 'reporting_time', 'despatch_date', 'despatch_time',
-                'stay_duration', 'mode_of_dispatch', 'bed_no', 'remark')
+                'stay_duration', 'mode_of_dispatch', 'bed_no', 'remark', 'expected_date')
         return conn.execute(
             f"""INSERT INTO visits (soldier_id, {', '.join(cols)}, created_at, created_by)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
             (data['soldier_id'], *(data.get(c, '') for c in cols),
              get_timestamp(), data.get('created_by')),
         ).lastrowid
@@ -267,12 +276,24 @@ class DatabaseManager:
         ).fetchall()
         return [dict(r) for r in rows]
 
+    def get_visit(self, visit_id: int) -> dict | None:
+        row = self._get_conn().execute("SELECT * FROM visits WHERE id=?", (visit_id,)).fetchone()
+        return dict(row) if row else None
+
+    def visits_with_soldiers(self, keep=lambda visit: True) -> list[dict]:
+        """Visits joined to their soldier, oldest first. Only the kept ones are decrypted."""
+        # ponytail: reads every visit; store ISO dates and filter in SQL past ~100,000 visits
+        rows = self._get_conn().execute(
+            """SELECT v.*, s.system_id, s.army_no, s.rank, s.name, s.fmn
+               FROM visits v JOIN soldiers s ON s.id = v.soldier_id ORDER BY v.id""")
+        return [self._decrypt_row(r) for r in rows if keep(r)]
+
     def update_visit(self, visit_id: int, data: dict):
         with self._lock:
             parts, vals = [], []
             for col in ('reporting_date', 'reporting_time', 'despatch_date',
                         'despatch_time', 'stay_duration', 'mode_of_dispatch',
-                        'bed_no', 'remark'):
+                        'bed_no', 'remark', 'expected_date'):
                 if col in data:
                     parts.append(f"{col}=?")
                     vals.append(data[col])
@@ -294,6 +315,18 @@ class DatabaseManager:
     def get_total_visit_count(self) -> int:
         row = self._get_conn().execute("SELECT COUNT(*) AS c FROM visits").fetchone()
         return row['c']
+
+    # ══════════════════════════════════════════════════════════════════════
+    #  SETTINGS
+    # ══════════════════════════════════════════════════════════════════════
+
+    def get_setting(self, key: str, default: str = '') -> str:
+        row = self._get_conn().execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row['value'] if row else default
+
+    def set_setting(self, key: str, value):
+        with self._lock, self._get_conn() as conn:
+            conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)", (key, str(value)))
 
     # ══════════════════════════════════════════════════════════════════════
     #  AUDIT LOG

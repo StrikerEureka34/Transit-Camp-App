@@ -30,6 +30,7 @@ class RecordScreens(UITest):
     # ── Add visit / mark as left ──────────────────────────────────────────
 
     def test_visit_form_keeps_the_app_locked_and_saves_to_its_own_soldier(self):
+        self.svc.mark_left(1)
         detail = self.open_details(self.a)
         self.click(detail, 'Add Visit')
         form = self.popups()[0]
@@ -56,14 +57,14 @@ class RecordScreens(UITest):
         form = self.popups()[0]
         self.assertTrue(form.entries['despatch_date'].get())
         form.entries['despatch_date'].delete(0, 'end')
-        form.entries['despatch_date'].insert(0, '22-12-2026')
+        form.entries['despatch_date'].insert(0, '22-12-2025')
         form.entries['despatch_time'].delete(0, 'end')
         form.entries['despatch_time'].insert(0, '0800')
         self.click(form, 'Save')
         self.message()
         v, = self.svc.get_visits(1)
         self.assertEqual((v['despatch_date'], v['despatch_time'], v['stay_duration']),
-                         ('22-12-2026', '08:00', '2 day(s), 0 hr(s)'))
+                         ('22-12-2025', '08:00', '2 day(s), 0 hr(s)'))
         self.assertNotIn('Still in camp', self.texts(detail))
 
     def test_bad_visit_keeps_the_form_open(self):

@@ -42,7 +42,7 @@ def fresh_app():
 def soldier(**changes):
     """Valid registration data; pass only what a test cares about."""
     return {'army_no': '1234567A', 'rank': 'Sep', 'name': 'Test Soldier', 'fmn': '7 Div',
-            'mobile_no': '9876543210', 'reporting_date': '20-12-2026',
+            'mobile_no': '9876543210', 'reporting_date': '20-12-2025',
             'reporting_time': '08:00', **changes}
 
 

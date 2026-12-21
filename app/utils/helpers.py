@@ -3,7 +3,7 @@ General-purpose utility functions.
 """
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime
 
 from app.utils.validators import normalise_time
 
@@ -18,6 +18,28 @@ def get_date_str() -> str:
 
 def get_time_str() -> str:
     return datetime.now().strftime('%H:%M')
+
+
+def parse_date(value: str) -> date | None:
+    """DD-MM-YYYY to a date, or None if it is blank or unreadable."""
+    try:
+        return datetime.strptime((value or '').strip(), '%d-%m-%Y').date()
+    except ValueError:
+        return None
+
+
+def short_date(value: str) -> str:
+    """21-12-2026 -> '21 Dec', with the year only when it is not this year."""
+    d = parse_date(value)
+    if not d:
+        return value or ''
+    return d.strftime('%d %b' if d.year == date.today().year else '%d %b %Y')
+
+
+def days_between(start: str, end: str = '') -> int | None:
+    """Whole calendar days from start to end (or to today)."""
+    a, b = parse_date(start), parse_date(end) if end else date.today()
+    return (b - a).days if a and b else None
 
 
 def calculate_stay_duration(reporting_date, reporting_time, despatch_date, despatch_time) -> str:
