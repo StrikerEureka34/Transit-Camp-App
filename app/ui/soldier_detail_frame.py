@@ -57,6 +57,8 @@ class SoldierDetailFrame(ctk.CTkFrame):
         strip = ctk.CTkFrame(self, fg_color=COLORS['paper'], corner_radius=0,
                              border_width=1, border_color=COLORS['line'])
         strip.pack(fill='x', pady=(16, 0))
+        # The button first, so a long remark cannot push it out
+        make_button(strip, "Edit visit", lambda: self._edit_visit(visit)).pack(side='right', padx=20)
         visit = {**visit, 'late': days_between(visit['expected_date'])}
         expected = expected_cell(visit)
         text, color = expected if isinstance(expected, tuple) else (expected, None)
@@ -73,7 +75,6 @@ class SoldierDetailFrame(ctk.CTkFrame):
             cell.pack(side='left', padx=(20, 22), pady=12)
             make_label(cell, label, size=13, color=COLORS['quiet']).pack(anchor='w')
             make_label(cell, str(value), size=19, bold=True, color=color).pack(anchor='w')
-        make_button(strip, "Edit visit", lambda: self._edit_visit(visit)).pack(side='right', padx=20)
 
     def _details(self, parent):
         s = self.soldier

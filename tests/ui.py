@@ -54,6 +54,20 @@ class UITest(unittest.TestCase):
         frame._do_login()
         self.pump()
 
+    def key(self, widget, event, **kw):
+        """Press a key. Windows only delivers keys to the window in front, and other tests
+        may be running, so try again until it arrives."""
+        got = []
+        widget.bind(event, got.append, add='+')
+        for _ in range(40):
+            widget.focus_force()
+            widget.event_generate(event, **kw)
+            self.pump(0.05)
+            if got or not widget.winfo_exists():
+                break
+        self.assertTrue(got or not widget.winfo_exists(), f'{event} was not delivered')
+        self.pump()
+
     def frame(self, name):
         self.app.show_frame(name)
         self.pump()

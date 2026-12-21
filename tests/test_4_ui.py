@@ -19,8 +19,7 @@ class EverydayUse(UITest):
         self.frame('home')
         for letter in text:
             self.home.code.insert('end', letter)
-            self.home.code._entry.event_generate('<KeyRelease>', keysym='a')
-        self.pump()
+            self.key(self.home.code._entry, '<KeyRelease>', keysym='a')
 
     # ── The one box ───────────────────────────────────────────────────────
 
@@ -35,8 +34,7 @@ class EverydayUse(UITest):
         self.assertEqual(self.app._current_frame, 'arrival')
         arrival = self.app.frames['arrival']
         self.assertEqual(arrival.fields.boxes['bed_no'].get(), '1')
-        arrival.fields.boxes['bed_no']._entry.event_generate('<Return>')     # Enter is enough
-        self.pump()
+        self.key(arrival.fields.boxes['bed_no']._entry, '<Return>')     # Enter is enough
         self.assertEqual(self.app._current_frame, 'home')
         self.assertEqual([v['bed_no'] for v in self.svc.in_camp()], ['1'])
         self.assertIn('Sep Ram Kumar is in camp. Bed 1.', self.texts(self.app))
@@ -64,7 +62,7 @@ class EverydayUse(UITest):
     def test_search_works_while_typing_and_shows_changes_when_you_come_back(self):
         search = self.frame('search')
         search.box.insert(0, 'zzz')
-        search.box._entry.event_generate('<KeyRelease>', keysym='z')
+        self.key(search.box._entry, '<KeyRelease>', keysym='z')
         self.pump(0.5)
         self.assertIn('Nobody found.', self.texts(search))
         search.search('1234567-a')
@@ -115,6 +113,15 @@ class EverydayUse(UITest):
                 with self.subTest(f'{name}: {text}'):
                     self.assertTrue(self.visible(self.button(screen, text), self.app._content))
 
+    def test_a_long_remark_does_not_hide_the_edit_button(self):
+        v, = self.svc.get_visits(1)
+        self.svc.update_visit(1, {**v, 'remark': 'Waiting for a convoy that is late ' * 5})
+        self.app.geometry('1024x700+-4000+0')
+        self.app.show_soldier_detail(self.sid)
+        self.pump(0.4)
+        for text in ('Edit visit', 'Mark left', 'Show label'):
+            self.assertTrue(self.visible(self.button(self.app.frames['detail'], text), self.app._content), text)
+
     def test_long_messages_keep_their_buttons(self):
         MessageBox(self.app, 'Problem', 'A file name that goes on and on.zip ' * 12)
         self.pump(0.3)
@@ -131,8 +138,7 @@ class EverydayUse(UITest):
         done = []
         box = ConfirmDialog(self.app, 'Sure?', 'Really?', lambda: done.append(1))
         self.pump()
-        box.event_generate('<Escape>')                             # Escape must never mean Yes
-        self.pump()
+        self.key(box, '<Escape>')                                  # Escape must never mean Yes
         self.assertEqual((done, self.popups()), ([], []))
         self.assertIs(self.app.focus_lastfor(), self.home.code._entry)
 
@@ -168,8 +174,8 @@ class EverydayUse(UITest):
         for i in range(100):
             self.svc.db.create_soldier({'army_no': f'{i}X', 'rank': 'Sep', 'name': 'Many Men'},
                                        {'reporting_date': '20-12-2025', 'reporting_time': '08:00'})
-        start = time.time()
+        start = time.process_time()     # its own work only, however busy the computer is
         self.app._switch_to('home')
         self.app.update()
-        self.assertLess(time.time() - start, 3)
+        self.assertLess(time.process_time() - start, 3)
         self.assertEqual(self.texts(self.home).count('Many Men'), 100)
