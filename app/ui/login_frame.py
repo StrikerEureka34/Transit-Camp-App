@@ -32,7 +32,7 @@ class _CentredForm(ctk.CTkFrame):
 class LoginFrame(_CentredForm):
     def __init__(self, parent, auth_service, on_login_success):
         self.auth, self.on_login_success = auth_service, on_login_success
-        super().__init__(parent, "Transit Camp", "First time here? The first login is in INSTALL.txt.",
+        super().__init__(parent, "Transit Camp", "Forgot your password? An admin can set a new one.",
                          [("Username", ""), ("Password", "●")], "Log in", self._do_login)
         self.username_entry, self.password_entry = self.boxes
 
@@ -50,12 +50,12 @@ class LoginFrame(_CentredForm):
 
 
 class NewPasswordFrame(_CentredForm):
-    """Shown after logging in with the default password; there is no way past it."""
+    """The first thing a new camp sees; there is no way past it."""
 
     def __init__(self, parent, auth_service, on_done):
         self.auth, self.on_done = auth_service, on_done
-        super().__init__(parent, "Choose a new password",
-                         "At least 6 characters. Write it down: it cannot be recovered.",
+        super().__init__(parent, "Choose a password", f"Your username is {auth_service.username}. "
+                         "Use at least 6 characters, and write it down: it cannot be recovered.",
                          [("New password", "●"), ("Type it again", "●")], "Save and continue", self._save)
         self.first, self.second = self.boxes
 

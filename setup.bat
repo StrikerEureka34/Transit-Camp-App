@@ -100,10 +100,6 @@ echo  ============================================================
 echo.
 echo   To start the application, run:  run.bat
 echo.
-echo   Default login credentials:
-echo     Username: admin
-echo     Password: admin@123
-echo.
-echo   IMPORTANT: Change the default password after first login!
+echo   The first start asks you to choose a password. Write it down.
 echo.
 pause

@@ -40,6 +40,12 @@ class AuthService:
         self.db.add_audit_log(user['id'], username, 'LOGIN', 'User logged in')
         return True, "Login successful."
 
+    def first_start(self) -> bool:
+        """True if nobody has chosen a password yet. Logs the admin in, so that they can."""
+        user = self.db.get_user(DEFAULT_ADMIN_USER)
+        return bool(user and self.enc.verify_password(DEFAULT_ADMIN_PASS, user['password_hash'])
+                    and self.login(DEFAULT_ADMIN_USER, DEFAULT_ADMIN_PASS)[0])
+
     def logout(self):
         if self._current_user:
             self.db.add_audit_log(

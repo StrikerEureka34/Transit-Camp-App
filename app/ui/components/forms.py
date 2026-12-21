@@ -8,6 +8,7 @@ from app.services.soldier_service import SoldierService, bed_key, rank_group, su
 from app.ui.components.styled_widgets import (
     DateBox, ModalDialog, add_field, make_button, make_combo, make_entry, make_label, make_option_menu)
 from app.utils.helpers import get_date_str, get_time_str
+from app.utils.validators import normalise_date
 
 
 OTHER = "Other"     # a bed outside the listed buildings, such as a tent
@@ -39,7 +40,7 @@ class VisitFields(ctk.CTkFrame):
 
     def __init__(self, parent, visit: dict | None = None, on_enter=None):
         super().__init__(parent, fg_color='transparent')
-        self.visit = visit
+        self.visit, self._clock_job = visit, None
         self.rank = SoldierService().get_soldier_by_id(visit['soldier_id'])['rank'] if visit else RANKS[0]
         rows = [ctk.CTkFrame(self, fg_color='transparent') for _ in range(3 if visit else 2)]
         for row in rows:
@@ -63,6 +64,23 @@ class VisitFields(ctk.CTkFrame):
                 getattr(box, 'entry', box).bind('<Return>', lambda e: on_enter())
         self.reset()
 
+    def _follow_clock(self):
+        """A new arrival is now, until someone types another date or time."""
+        shown = {key: self.boxes[key].get().strip() for key in self._clock}
+        if shown == self._clock:
+            self._clock = {'reporting_date': get_date_str(), 'reporting_time': get_time_str()}
+            for key, text in self._clock.items():
+                if text != shown[key]:
+                    self._set(key, text)
+        if self._clock_job:
+            self.after_cancel(self._clock_job)
+        self._clock_job = self.after(10_000, self._follow_clock)
+
+    def destroy(self):
+        if self._clock_job:
+            self.after_cancel(self._clock_job)
+        super().destroy()
+
     def _set(self, key, text):
         box = self.boxes[key]
         if isinstance(box, DateBox):
@@ -73,7 +91,8 @@ class VisitFields(ctk.CTkFrame):
 
     def reset(self):
         """Back to the saved visit, or to a new arrival right now in the first free bed."""
-        old = self.visit or {'reporting_date': get_date_str(), 'reporting_time': get_time_str()}
+        self._clock = {'reporting_date': get_date_str(), 'reporting_time': get_time_str()}
+        old = self.visit or self._clock
         for key in self.boxes:
             self._set(key, old.get(key) or '')
         if self.visit and not old.get('despatch_date'):
@@ -82,6 +101,8 @@ class VisitFields(ctk.CTkFrame):
         self.update_beds()
         if self.visit:
             self.set_bed(old['bed_no'] or '')
+        else:
+            self._follow_clock()
 
     def set_rank(self, rank: str):
         self.rank = rank
@@ -125,12 +146,24 @@ class VisitFields(ctk.CTkFrame):
         self.bed.hint.configure(text=text, text_color=color)
 
     def values(self) -> dict:
+        """What is in the boxes. A date or time left out is filled in where only one answer makes sense."""
+        if not self.visit:
+            self._follow_clock()
         bed = self.bed.get().strip()
         if bed and self.building.get() != OTHER:
             bed = f"{self.building.get()}-{int(bed) if bed.isdecimal() else bed}"
         data = {key: box.get().strip() for key, box in self.boxes.items()}
+        today, now = get_date_str(), get_time_str()
         if self.visit:
             data['mode_of_dispatch'] = self.mode.get()
+            if data['despatch_time'] and not data['despatch_date']:
+                data['despatch_date'] = today
+            elif normalise_date(data['despatch_date']) == today:
+                data['despatch_time'] = data['despatch_time'] or now
+        else:
+            data['reporting_date'] = data['reporting_date'] or today
+            if normalise_date(data['reporting_date']) == today:
+                data['reporting_time'] = data['reporting_time'] or now
         return {**data, 'bed_no': bed}
 
 

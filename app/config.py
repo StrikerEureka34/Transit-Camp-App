@@ -16,6 +16,7 @@ BACKUP_DIR = os.path.join(DATA_DIR, 'backups')
 QR_DIR = os.path.join(DATA_DIR, 'qr_codes')
 DB_PATH = os.path.join(DATA_DIR, 'transit_camp.db')
 KEY_FILE = os.path.join(DATA_DIR, '.keyfile')
+LOG_FILE = os.path.join(DATA_DIR, 'error_log.txt')
 
 # Ensure directories exist
 for _d in [DATA_DIR, BACKUP_DIR, QR_DIR]:
@@ -23,7 +24,7 @@ for _d in [DATA_DIR, BACKUP_DIR, QR_DIR]:
 
 # ── Application Metadata ─────────────────────────────────────────────────────
 APP_NAME = "Military Transit Camp Management System"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 WINDOW_WIDTH = 1366
 WINDOW_HEIGHT = 768
 MIN_WIDTH = 1024

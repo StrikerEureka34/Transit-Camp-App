@@ -1,12 +1,17 @@
 """
 Main window: menu along the top, one screen below it, and a message strip.
 """
+import os
 import re
 import sqlite3
-from datetime import date
+import sys
+import tkinter
+from datetime import date, datetime, timedelta
 
 import customtkinter as ctk
+from PIL import ImageGrab, ImageTk
 
+from app import config
 from app.config import APP_NAME, COLORS, FONT_FAMILY, MIN_HEIGHT, MIN_WIDTH, WINDOW_HEIGHT, WINDOW_WIDTH
 from app.database import backup
 from app.services.auth_service import AuthService
@@ -22,9 +27,13 @@ from app.ui.register_frame import RegisterFrame
 from app.ui.report_frame import ReportFrame
 from app.ui.search_frame import SearchFrame
 from app.ui.soldier_detail_frame import SoldierDetailFrame
+from app.utils.helpers import open_file_external
 
 
 class AppWindow(ctk.CTk):
+    # CustomTkinter would hide the whole window for a moment to recolour its title bar
+    _deactivate_windows_window_header_manipulation = True
+
     def __init__(self):
         super().__init__()
         self.title(APP_NAME)
@@ -44,6 +53,9 @@ class AppWindow(ctk.CTk):
 
     def _show_login(self):
         self._clear_all()
+        if self.auth.first_start():
+            self._on_login_success()
+            return
         self.frames['login'] = LoginFrame(self, self.auth, self._on_login_success)
         self.frames['login'].pack(fill='both', expand=True)
 
@@ -87,10 +99,30 @@ class AppWindow(ctk.CTk):
         except (OSError, ValueError, sqlite3.Error) as e:
             self.notify(f"Today's automatic backup was not made. {e}")
             return
+        if first and self._clock_looks_wrong():
+            self.notify(f"This laptop's clock says {datetime.now():%d %b %Y, %H:%M}. If that is wrong, please set it.",
+                        ("Set the clock", lambda: open_file_external('ms-settings:dateandtime')), seconds=120)
+            return
+        if first and self.auth.is_admin and not self.auth.db.get_setting('buildings') and not self.auth.db.get_last_visits():
+            self.notify("The beds are only an example. Please set your own.", ("Set the beds", self._show_beds), seconds=120)
+            return
         days = self._days_since_usb_copy()
         if self.auth.is_admin and days >= 7:
             self.notify(f"No backup has been copied to a USB drive for {days} days.",
                         ("Copy now", self.frames['backup'].copy_to_usb), seconds=60)
+
+    def _show_beds(self):
+        self.show_frame('admin')
+        self.frames['admin'].tabs.set("  Beds  ")
+
+    def _clock_looks_wrong(self) -> bool:
+        """Every time in the app comes from this clock, and an offline laptop with an empty
+        battery can start years back. So: earlier than the app itself, or than the last login."""
+        logs = self.auth.db.get_audit_logs(2)[1:]       # the newest is this login
+        known = [datetime.fromtimestamp(os.path.getmtime(config.__file__ if os.path.exists(config.__file__) else sys.executable))
+                 - timedelta(days=1)]                   # a day, for time zones
+        known += [datetime.fromisoformat(log['timestamp']) - timedelta(hours=1) for log in logs]
+        return datetime.now() < max(known)
 
     def _days_since_usb_copy(self) -> int:
         db, today = self.auth.db, date.today()
@@ -104,12 +136,39 @@ class AppWindow(ctk.CTk):
 
     def _set_view(self, view: str):
         self._view = view
-        ctk.set_appearance_mode('dark' if view == 'outdoor' else 'light')   # see COLORS
+        # CustomTkinter paints each of the hundreds of parts as soon as it has its new colour.
+        # Without that, they all change together, and twice as fast.
+        paint_now, tkinter.Misc.update_idletasks = tkinter.Misc.update_idletasks, lambda widget: None
+        try:
+            ctk.set_appearance_mode('dark' if view == 'outdoor' else 'light')   # see COLORS
+        finally:
+            tkinter.Misc.update_idletasks = paint_now
 
     def _switch_view(self):
+        """Hundreds of parts change colour one by one, so a picture of the old view stays
+        in front until the new one is complete."""
+        cover = self._picture_of_window()
         self._set_view('indoor' if self._view == 'outdoor' else 'outdoor')
         self.auth.db.set_setting('view', self._view)
         self._view_button.configure(text=self._other_view())
+        self.update()                       # paint everything behind the picture first
+        cover.after(60, cover.destroy)
+
+    def _picture_of_window(self) -> tkinter.Toplevel:
+        x, y, width, height = self.winfo_rootx(), self.winfo_rooty(), self.winfo_width(), self.winfo_height()
+        cover = tkinter.Toplevel(self)
+        cover.withdraw()
+        cover.overrideredirect(True)
+        try:
+            cover.picture = ImageTk.PhotoImage(ImageGrab.grab((x, y, x + width, y + height), all_screens=True), master=cover)
+        except OSError:                     # no picture, for example while the screen is locked
+            return cover
+        tkinter.Label(cover, image=cover.picture, borderwidth=0, highlightthickness=0).pack()
+        cover.geometry(f"{width}x{height}+{x}+{y}")
+        cover.deiconify()
+        cover.lift()
+        cover.update()
+        return cover
 
     def _other_view(self) -> str:
         return "Indoor view" if self._view == 'outdoor' else "Outdoor view"

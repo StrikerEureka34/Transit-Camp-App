@@ -165,6 +165,7 @@ class Table(ctk.CTkFrame):
         self.columns, self.bold, self.buttons_width, self.empty = columns, bold, buttons_width, empty
         self.rows: list[dict] = []
         self._drawn_width = 0
+        self._old_colours = False
         self._job = None
         # Plain tkinter inside: ten times quicker than CustomTkinter for long lists
         self._head = tkinter.Frame(self)
@@ -172,6 +173,7 @@ class Table(ctk.CTkFrame):
         self._body = ScrollPage(self, fg_color=COLORS['paper'], height=100)
         self._body.pack(fill='both', expand=True, padx=2, pady=(0, 2))
         self._body.bind('<Configure>', self._resized, add='+')
+        self.bind('<Map>', self._shown, add='+')
         # Before the list, so a short window shortens the list and not the buttons
         self.pager = Pager(self, self._turn, side='bottom', anchor='w', padx=18, pady=8, before=self._body._parent_frame)
 
@@ -205,7 +207,14 @@ class Table(ctk.CTkFrame):
 
     def _set_appearance_mode(self, mode_string):
         super()._set_appearance_mode(mode_string)     # indoor / outdoor view changed
-        self._draw_rows()
+        if self.winfo_viewable():
+            self._draw_rows()
+        else:
+            self._old_colours = True        # drawn again when it comes into view
+
+    def _shown(self, _event):
+        if self._old_colours:
+            self._draw_rows()
 
     def _resized(self, event):
         if abs(event.width - self._drawn_width) > 2:
@@ -223,7 +232,7 @@ class Table(ctk.CTkFrame):
         width = self._body.winfo_width()
         if width < 50:
             return                      # not on screen yet; drawn as soon as it is
-        self._drawn_width = width
+        self._drawn_width, self._old_colours = width, False
         for w in (*self._head.winfo_children(), *self._body.winfo_children()):
             w.destroy()
         scale, pick = self._get_widget_scaling(), self._apply_appearance_mode
@@ -298,6 +307,7 @@ class Table(ctk.CTkFrame):
 class ModalDialog(ctk.CTkToplevel):
     """Pop-up that locks the rest of the app until it closes. If it was opened on top
     of another pop-up, that one is locked in again afterwards."""
+    _deactivate_windows_window_header_manipulation = True   # see AppWindow
 
     def __init__(self, parent, title: str):
         super().__init__(parent)

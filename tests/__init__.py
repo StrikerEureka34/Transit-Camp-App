@@ -15,6 +15,7 @@ config.BACKUP_DIR = os.path.join(_TMP, 'backups')
 config.QR_DIR = os.path.join(_TMP, 'qr_codes')
 config.DB_PATH = os.path.join(_TMP, 'transit_camp.db')
 config.KEY_FILE = os.path.join(_TMP, '.keyfile')
+config.LOG_FILE = os.path.join(_TMP, 'error_log.txt')
 
 
 def drop_connections():
