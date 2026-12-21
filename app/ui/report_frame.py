@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import customtkinter as ctk
 
-from app.config import COLORS
+from app.config import COLORS, FONT_FAMILY
 from app.services.report_service import report_pages, save_pdf
 from app.ui.components.styled_widgets import DateBox, MessageBox, ScrollPage, make_button, make_label, make_title
 from app.utils.helpers import open_file_external, parse_date
@@ -33,6 +33,13 @@ class ReportFrame(ctk.CTkFrame):
         self.date.pack(side='left', padx=8)
         self.date.entry.bind('<Return>', lambda e: self._show())
         make_button(row, ">", lambda: self._move(1), width=42, height=42).pack(side='left')
+        self.kind = ctk.CTkSegmentedButton(
+            row, values=["  Overview  ", "  Detailed  "], command=lambda _: self._show(), height=42, corner_radius=4,
+            font=ctk.CTkFont(FONT_FAMILY, 15), fg_color=COLORS['line'], unselected_color=COLORS['line'],
+            unselected_hover_color=COLORS['hover'], selected_color=COLORS['paper'],
+            selected_hover_color=COLORS['paper'], text_color=COLORS['ink'])
+        self.kind.set("  Overview  ")
+        self.kind.pack(side='left', padx=(24, 0))
         make_button(row, "Open to print or save", self._open, main=True, width=200, height=42).pack(side='right')
         self.problem = make_label(self, "", size=14, color=COLORS['red'])
         self.problem.pack(anchor='w')
@@ -56,7 +63,7 @@ class ReportFrame(ctk.CTkFrame):
             self.problem.configure(text="Pick today or an earlier date.")
             return
         self.problem.configure(text="")
-        self.day, self.pages = day, report_pages(day)
+        self.day, self.pages = day, report_pages(day, detailed='Detailed' in self.kind.get())
         for w in self.paper.winfo_children():
             w.destroy()
         for page in self.pages:
@@ -67,4 +74,4 @@ class ReportFrame(ctk.CTkFrame):
     def _open(self):
         self._show()
         if not self.problem.cget('text'):
-            open_pdf(self.ctrl, self.pages, f"Daily report {self.day:%Y-%m-%d}")
+            open_pdf(self.ctrl, self.pages, f"Daily report {self.day:%Y-%m-%d} {self.kind.get().strip().lower()}")

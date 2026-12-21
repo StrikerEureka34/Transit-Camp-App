@@ -22,7 +22,7 @@ class RegisterFrame(ctk.CTkFrame):
         self.note.pack(anchor='w', pady=(0, 10))
         page = ScrollPage(self)
         page.pack(fill='both', expand=True)
-        self.details = DetailFields(page, on_enter=self.save)
+        self.details = DetailFields(page, on_enter=self.save, on_rank=lambda rank: self.visit.set_rank(rank))
         self.details.pack(anchor='w')
         self.visit = VisitFields(page, on_enter=self.save)
         self.visit.pack(anchor='w', pady=(8, 0))
@@ -36,6 +36,7 @@ class RegisterFrame(ctk.CTkFrame):
 
     def clear(self, army_no=''):
         self.details.set({'army_no': army_no})
+        self.visit.rank = self.details.rank.get()
         self.visit.reset()
         self.problem.configure(text="")
         self.note.configure(text=f"No record for {army_no} yet. Fill in the rest to register them." if army_no

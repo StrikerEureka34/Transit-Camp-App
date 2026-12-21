@@ -33,11 +33,11 @@ class EverydayUse(UITest):
         self.scan(self.sid)
         self.assertEqual(self.app._current_frame, 'arrival')
         arrival = self.app.frames['arrival']
-        self.assertEqual(arrival.fields.boxes['bed_no'].get(), '1')
-        self.key(arrival.fields.boxes['bed_no']._entry, '<Return>')     # Enter is enough
+        self.assertEqual(arrival.fields.values()['bed_no'], 'Barrack A-1')
+        self.key(arrival.fields.bed._entry, '<Return>')     # Enter is enough
         self.assertEqual(self.app._current_frame, 'home')
-        self.assertEqual([v['bed_no'] for v in self.svc.in_camp()], ['1'])
-        self.assertIn('Sep Ram Kumar is in camp. Bed 1.', self.texts(self.app))
+        self.assertEqual([v['bed_no'] for v in self.svc.in_camp()], ['Barrack A-1'])
+        self.assertIn('Sep Ram Kumar is in camp. Bed: Barrack A-1.', self.texts(self.app))
 
     def test_other_text_goes_to_the_likely_place(self):
         self.assertIn('No record', self.app.open_code('TC-209901-00001'))

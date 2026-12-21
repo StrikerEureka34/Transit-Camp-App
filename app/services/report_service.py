@@ -7,11 +7,8 @@ from datetime import date, datetime
 from PIL import Image, ImageDraw, ImageFont
 
 from app.config import DATA_DIR
-from app.services.soldier_service import SoldierService, bed_key, is_open
+from app.services.soldier_service import SoldierService, is_open, rank_group
 from app.utils.helpers import days_between, parse_date, short_date
-
-OFFICERS = {'Lt', 'Capt', 'Maj', 'Lt Col', 'Col', 'Brig', 'Maj Gen', 'Lt Gen', 'Gen'}
-JCOS = {'Nb Sub', 'Sub', 'Sub Maj'}
 
 # A4 at 150 dots per inch
 WIDTH, HEIGHT, MARGIN = 1240, 1754, 90
@@ -26,18 +23,14 @@ def daily_report(day: date) -> dict:
     here = svc.db.visits_with_soldiers(     # anyone in camp at some point that day
         lambda v: arrived(v) and arrived(v) <= day and (is_open(v) or left(v) and left(v) >= day))
     closing = [v for v in here if left(v) is None or left(v) > day]
-    total = svc.bed_total()
-    used = {bed_key(v['bed_no']) for v in closing}
+    opening = [v for v in here if arrived(v) < day]
     return {
         'day': day,
-        'opening': sum(arrived(v) < day for v in here),
+        'opening': opening,
         'arrived': [v for v in here if arrived(v) == day],
         'left': [v for v in here if left(v) == day],
-        'closing': len(closing),
-        'officers': sum(v['rank'] in OFFICERS for v in closing),
-        'jcos': sum(v['rank'] in JCOS for v in closing),
-        'others': sum(v['rank'] not in OFFICERS | JCOS for v in closing),
-        'beds': f"{sum(str(n) not in used for n in range(1, total + 1))} of {total}" if total else '',
+        'closing': closing,
+        'buildings': svc.beds(visits=closing)['buildings'],
         'overdue': [v for v in closing if (expected := parse_date(v['expected_date'])) and expected < day],
     }
 
@@ -82,7 +75,7 @@ class _Pages:
     def line(self, thick=1):
         self.draw.line([(MARGIN, self.y), (WIDTH - MARGIN, self.y)], 0 if thick > 1 else 150, thick)
 
-    def table(self, heading, columns, rows, empty):
+    def table(self, heading, columns, rows, empty, size=22, bold_last=False):
         """columns: [(title, share of the width)]"""
         def titles():
             self.text(MARGIN, heading, 24, bold=True)
@@ -103,13 +96,13 @@ class _Pages:
         if not rows:
             self.text(MARGIN, empty)
             self.y += 34
-        for row in rows:
+        for n, row in enumerate(rows, 1):
             if self.y > HEIGHT - MARGIN - 40:
                 self._new_page()
                 titles()
             for x, cell, room in zip(starts, row, widths):
-                self.text(x, cell, room=room)
-            self.y += 34
+                self.text(x, cell, size, bold=bold_last and n == len(rows), room=room)
+            self.y += size + 12
             self.line()
             self.y += 4
         self.y += 28
@@ -123,33 +116,40 @@ class _Pages:
         return self.images
 
 
-def report_pages(day: date) -> list[Image.Image]:
+def strength_rows(r: dict) -> list[list]:
+    """Opening, arrived, left and closing for each group, then the total."""
+    parts = [r[key] for key in ('opening', 'arrived', 'left', 'closing')]
+    rows = [[group, *(sum(rank_group(v['rank']) == group for v in part) for part in parts)]
+            for group in ('Officers', 'JCOs', 'Other ranks')]
+    return [*rows, ['Total', *(len(part) for part in parts)]]
+
+
+def report_pages(day: date, detailed: bool = False) -> list[Image.Image]:
+    """Overview: the numbers, on one page. Detailed: the same, then every name."""
     r = daily_report(day)
     p = _Pages("Transit Camp daily report", f"{day:%d %b %Y}")
-    figures = [("Opening strength", r['opening']), ("Arrived", len(r['arrived'])),
-               ("Left", len(r['left'])), ("Closing strength", r['closing'])]
-    make_up = [("Officers", r['officers']), ("JCOs", r['jcos']), ("Other ranks", r['others'])]
-    if r['beds']:
-        make_up.append(("Free beds", r['beds']))
-    top = p.y
-    for x, figure_list in ((MARGIN, figures), (WIDTH // 2 + 40, make_up)):
-        p.y = top
-        for label, value in figure_list:
-            bold = label == "Closing strength"
-            p.text(x, label, 24, bold)
-            p.text(x + 270, value, 24, bold)
-            p.y += 38
-    p.y = top + 4 * 38 + 24
-    who = [("Rank", 9), ("Name", 30), ("Unit", 18)]
-    p.table("Arrived", [*who, ("Time", 9), ("Bed", 12)],
-            [(v['rank'], v['name'], v['fmn'] or '', v['reporting_time'], v['bed_no'] or '') for v in r['arrived']],
-            "Nobody arrived.")
-    p.table("Left", [*who, ("Time", 9), ("Travelled by", 12)],
-            [(v['rank'], v['name'], v['fmn'] or '', v['despatch_time'] or '', v['mode_of_dispatch'] or '')
-             for v in r['left']], "Nobody left.")
-    p.table("Overdue", [*who, ("Expected", 12), ("Bed", 9)],
-            [(v['rank'], v['name'], v['fmn'] or '', short_date(v['expected_date']), v['bed_no'] or '')
-             for v in r['overdue']], "Nobody is overdue.")
+    p.table("Strength", [("", 20), ("Opening", 12), ("Arrived", 12), ("Left", 12), ("Closing", 12)],
+            strength_rows(r), "", size=30, bold_last=True)
+    p.table("Beds", [("Building", 20), ("For", 18), ("Beds", 10), ("In use", 10), ("Free", 10)],
+            [(b['name'], b['used_by'], b['beds'], b['beds'] - len(b['free']), len(b['free'])) for b in r['buildings']],
+            "No buildings listed.", size=26)
+    who = [("Rank", 9), ("Name", 28), ("Unit", 17)]
+
+    def names(visits, *last):
+        return [(v['rank'], v['name'], v['fmn'] or '', *(show(v) for show in last)) for v in visits]
+
+    def bed(v): return v['bed_no'] or ''
+    overdue = r['overdue'] if detailed else r['overdue'][:10]       # the overview stays on one page
+    more = "" if len(overdue) == len(r['overdue']) else ", first 10 shown"
+    p.table(f"Overdue: {len(r['overdue'])}{more}", [*who, ("Expected", 11), ("Bed", 15)],
+            names(overdue, lambda v: short_date(v['expected_date']), bed), "Nobody is overdue.")
+    if detailed:
+        p.table(f"Arrived: {len(r['arrived'])}", [*who, ("Time", 11), ("Bed", 15)],
+                names(r['arrived'], lambda v: v['reporting_time'], bed), "Nobody arrived.")
+        p.table(f"Left: {len(r['left'])}", [*who, ("Time", 11), ("Travelled by", 15)],
+                names(r['left'], lambda v: v['despatch_time'] or '', lambda v: v['mode_of_dispatch'] or ''), "Nobody left.")
+        p.table(f"In camp at the end of the day: {len(r['closing'])}", [*who, ("Arrived", 11), ("Bed", 15)],
+                names(r['closing'], lambda v: short_date(v['reporting_date']), bed), "Nobody was in camp.")
     return p.finish()
 
 
@@ -157,7 +157,7 @@ def in_camp_pages() -> list[Image.Image]:
     visits = SoldierService().in_camp()
     p = _Pages("In camp now", f"{datetime.now():%d %b %Y, %H:%M}")
     p.table(f"{len(visits)} in camp",
-            [("Bed", 8), ("Rank", 9), ("Name", 30), ("Unit", 18), ("Arrived", 11), ("Days", 6), ("Expected to leave", 16)],
+            [("Bed", 15), ("Rank", 9), ("Name", 28), ("Unit", 17), ("Arrived", 10), ("Days", 6), ("Expected to leave", 15)],
             [(v['bed_no'] or '', v['rank'], v['name'], v['fmn'] or '', short_date(v['reporting_date']),
               days_between(v['reporting_date']), short_date(v['expected_date'])) for v in visits],
             "Nobody is in camp.")

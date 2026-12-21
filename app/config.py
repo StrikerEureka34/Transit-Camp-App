@@ -60,6 +60,18 @@ RANKS = [
     'Maj Gen', 'Lt Gen', 'Gen',
 ]
 
+# Everyone who is not listed here is counted under "Other ranks"
+OFFICERS = {'Lt', 'Capt', 'Maj', 'Lt Col', 'Col', 'Brig', 'Maj Gen', 'Lt Gen', 'Gen'}
+JCOS = {'Nb Sub', 'Sub', 'Sub Maj'}
+
+# Example camp, until an admin changes it in Admin > Beds. The first building fills up first.
+BUILDINGS = [
+    {'name': 'Barrack A', 'beds': 30, 'used_by': 'Other ranks'},
+    {'name': 'Barrack B', 'beds': 30, 'used_by': 'Other ranks'},
+    {'name': 'JCO barrack', 'beds': 10, 'used_by': 'JCOs'},
+    {'name': 'Officers', 'beds': 10, 'used_by': 'Officers'},
+]
+
 DISPATCH_MODES = ['Civ Flight', 'Charter', 'Airbus', 'Cvy']
 
 # ── Default Admin ─────────────────────────────────────────────────────────────

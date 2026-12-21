@@ -38,6 +38,7 @@ class ArrivalFrame(ctk.CTkFrame):
 
     def open(self, soldier: dict):
         self.soldier = soldier
+        self.fields.rank = soldier['rank']
         self.fields.reset()
         self.problem.configure(text="")
         self._show_soldier()
@@ -54,6 +55,7 @@ class ArrivalFrame(ctk.CTkFrame):
     def _edit(self):
         def saved():
             self.soldier = SoldierService().get_soldier_by_id(self.soldier['id'])
+            self.fields.set_rank(self.soldier['rank'])
             self._show_soldier()
         EditDetails(self.ctrl, self.soldier, saved)
 
@@ -73,4 +75,4 @@ class ArrivalFrame(ctk.CTkFrame):
     def refresh(self):
         self.fields.update_beds()
         # Enter saves straight away when everything filled in is right
-        self.fields.boxes['bed_no'].focus_set()
+        self.fields.bed._entry.focus_set()

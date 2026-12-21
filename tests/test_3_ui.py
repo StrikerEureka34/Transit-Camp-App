@@ -6,13 +6,14 @@ from tests.ui import UITest
 from app.ui.components.forms import bed_note
 from app.ui.components.qr_print_dialog import QRPrintDialog
 from app.ui.components.styled_widgets import ConfirmDialog, DateBox, MessageBox
+from app.config import COLORS
 
 
 class RecordScreens(UITest):
     def setUp(self):
         super().setUp()
-        self.a = self.svc.register_soldier(soldier(name='Man A', bed_no='1'))[2]
-        self.b = self.svc.register_soldier(soldier(army_no='7654321B', name='Man B', bed_no='2'))[2]
+        self.a = self.svc.register_soldier(soldier(name='Man A', bed_no='Barrack A-1'))[2]
+        self.b = self.svc.register_soldier(soldier(army_no='7654321B', name='Man B', bed_no='Barrack A-2'))[2]
         self.login()
 
     def visits(self, soldier_id):
@@ -109,7 +110,7 @@ class RecordScreens(UITest):
         self.pump(0.6)
         self.assertEqual([type(p) for p in self.popups()], [QRPrintDialog])
         self.assertEqual(len(self.printed), 1)
-        self.assertEqual(self.visits(3)[0]['bed_no'], '3')            # the first free bed
+        self.assertEqual(self.visits(3)[0]['bed_no'], 'Barrack A-3')            # the first free bed
         self.assertEqual(self.app._current_frame, 'home')
         self.assertEqual(form.details.boxes['name'].get(), '')
 
@@ -139,38 +140,71 @@ class RecordScreens(UITest):
 
     def test_bed_notes_inform_but_never_block(self):
         form = self.frame('register')
-        self.fill(form.visit, bed_no='1')
-        form.visit._show_bed_note()
+        form.visit._put_bed('Barrack A', '1')
         self.assertIn('Taken by Sep Man A. Bed 3 is free.', self.texts(form))
         self.fill(form.details, army_no='111C', name='Man C')
         form.save()
         self.pump()
-        self.assertEqual([v['bed_no'] for v in self.svc.in_camp()], ['1', '1', '2'])
-        self.assertIn('1 shared', self.texts(self.app.frames['home']))
+        self.assertEqual([v['bed_no'] for v in self.svc.in_camp()], ['Barrack A-1', 'Barrack A-1', 'Barrack A-2'])
+        self.assertIn('3 people, 2 sharing a bed.', self.texts(self.app.frames['home']))
 
-    def test_suggested_bed_follows_the_free_beds_unless_it_was_changed(self):
+    def test_suggested_bed_follows_free_beds_and_rank_unless_it_was_changed(self):
         form = self.frame('register')
         form.details.boxes['name'].insert(0, 'Half Done')
         self.svc.mark_left(1)
         self.frame('home')
         self.frame('register')
-        self.assertEqual(form.visit.boxes['bed_no'].get(), '1')
-        self.fill(form.visit, bed_no='9')
-        self.frame('home')
-        self.frame('register')
-        self.assertEqual(form.visit.boxes['bed_no'].get(), '9')
+        self.assertEqual(form.visit.values()['bed_no'], 'Barrack A-1')
+        form.details.rank.set('Maj')
+        form.visit.set_rank('Maj')
+        self.assertEqual(form.visit.values()['bed_no'], 'Officers-1')
+        form.visit._building_picked('Barrack B')
+        self.assertIn('This building is for Other ranks.', self.texts(form))
+        form.visit.set_rank('Sub')
+        self.assertEqual(form.visit.values()['bed_no'], 'Barrack B-1')      # their choice stays
+
+    def test_any_bed_can_be_typed_and_edited_again(self):
+        form = self.frame('register')
+        self.fill(form.details, army_no='111C', name='Man C')
+        form.visit._put_bed('Other', 'Tent 4')
+        form.save()
+        self.pump()
+        for p in self.popups():
+            p.destroy()
+        self.assertEqual(self.visits(3)[0]['bed_no'], 'Tent 4')
+        for system_id, bed in ((self.svc.get_soldier_by_id(3)['system_id'], 'Tent 4'), (self.a, 'Barrack A-1')):
+            self.click(self.open_details(system_id), 'Edit visit')
+            window = self.popups()[0]
+            self.assertEqual(window.fields.values()['bed_no'], bed)
+            self.click(window, 'Save')
+            self.assertEqual(self.svc.find(system_id) and self.svc.open_visit(self.svc.find(system_id)['id'])['bed_no'], bed)
 
     def test_bed_note_wording(self):
-        beds = {'taken': {'1': 'Sep Man A'}, 'total': 1, 'next': '', 'free': 0}
-        self.assertEqual(bed_note(beds, '')[0], 'All 1 beds are taken.')
-        self.assertEqual(bed_note(beds, '1')[0], 'Taken by Sep Man A.')
-        self.assertIn('you can use it', bed_note(beds, 'Tent')[0])
+        beds = {'taken': {'HUT-1': 'Sep Man A'}, 'buildings': [{'name': 'Hut', 'beds': 1, 'used_by': 'JCOs', 'free': []}]}
+        for building, bed, rank, text in (
+                ('Hut', '', 'Sub', 'No free bed for JCOs.'), ('Hut', '1', 'Sub', 'Taken by Sep Man A.'),
+                ('Hut', '9', 'Sub', 'Hut has beds 1 to 1.'), ('Other', 'Tent', 'Sub', 'Not in a listed building.')):
+            self.assertEqual(bed_note(beds, building, bed, rank)[0], text)
+        beds['buildings'][0]['free'] = ['2']
+        self.assertEqual(bed_note(beds, 'Hut', '', 'Sub'), ('No bed yet.', COLORS['quiet']))
 
-    def test_number_of_beds_is_set_in_one_box(self):
+    def test_admin_changes_the_buildings(self):
         admin = self.frame('admin')
-        admin.bed_total.insert(0, '5')
-        admin._save_beds()
-        self.assertIn('2 people.  3 of 5 beds free.', self.texts(self.frame('home')))
+        admin.tabs.set('  Beds  ')
+        self.click(admin, 'Add a building')
+        form = self.popups()[0]
+        form.fields.boxes['name'].insert(0, 'Annexe')
+        self.click(form, 'Save')
+        self.assertIn('Number of beds', form.problem.cget('text'))
+        form.fields.boxes['beds'].insert(0, '12')
+        self.click(form, 'Save')
+        self.assertIn('Annexe', self.texts(admin))
+        self.click(admin.buildings, 'Remove')               # Barrack A, with two people in it
+        dialog, = self.popups(ConfirmDialog)
+        self.assertIn('2 of its beds are in use', ' '.join(self.texts(dialog)))
+        self.click(dialog, 'Remove')
+        self.assertIn('Free beds: Barrack B 30, JCO barrack 10, Officers 10, Annexe 12', self.texts(self.frame('home')))
+        self.assertIn('Man A', self.texts(self.app.frames['home']))
 
     # ── Export ────────────────────────────────────────────────────────────
 

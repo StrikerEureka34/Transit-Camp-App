@@ -4,26 +4,33 @@ Boxes and pop-ups for visits and soldier details, shared by several screens.
 import customtkinter as ctk
 
 from app.config import COLORS, DISPATCH_MODES, RANKS
-from app.services.soldier_service import SoldierService, bed_key
+from app.services.soldier_service import SoldierService, bed_key, rank_group, suggest_bed
 from app.ui.components.styled_widgets import (
-    DateBox, ModalDialog, add_field, make_button, make_entry, make_label, make_option_menu)
+    DateBox, ModalDialog, add_field, make_button, make_combo, make_entry, make_label, make_option_menu)
 from app.utils.helpers import get_date_str, get_time_str
 
 
-def bed_note(beds: dict, typed: str) -> tuple[str, str]:
+OTHER = "Other"     # a bed outside the listed buildings, such as a tent
+
+
+def bed_note(beds: dict, building: str, bed: str, rank: str) -> tuple[str, str]:
     """(text, color) to show under the bed box. It informs; it never stops a save."""
-    bed, total = bed_key(typed), beds['total']
-    free = f"{beds['free']} of {total} free." if total else ''
-    if total and not beds['free'] and not bed:
-        return f"All {total} beds are taken.", COLORS['amber']
+    b = next((b for b in beds['buildings'] if b['name'] == building), None)
+    bed = bed.strip()
     if not bed:
-        return f"No bed yet. {free}".strip(), COLORS['quiet']
-    if bed in beds['taken']:
-        other = f" Bed {beds['next']} is free." if beds['next'] else ''
-        return f"Taken by {beds['taken'][bed]}.{other}", COLORS['amber']
-    if total and not (bed.isdecimal() and 1 <= int(bed) <= total):
-        return "Not on the bed list, but you can use it.", COLORS['amber']
-    return free or "This bed is free.", COLORS['quiet']
+        if suggest_bed(beds, rank) == ('', ''):
+            return f"No free bed for {rank_group(rank)}.", COLORS['amber']
+        return "No bed yet.", COLORS['quiet']
+    who = beds['taken'].get(bed_key(f"{building}-{bed}" if b else bed))
+    if who:
+        return f"Taken by {who}." + (f" Bed {b['free'][0]} is free." if b and b['free'] else ''), COLORS['amber']
+    if not b:
+        return "Not in a listed building.", COLORS['quiet']
+    if not (bed.isdecimal() and 1 <= int(bed) <= b['beds']):
+        return f"{building} has beds 1 to {b['beds']}.", COLORS['amber']
+    if b['used_by'] not in ('Anyone', rank_group(rank)):
+        return f"This building is for {b['used_by']}.", COLORS['amber']
+    return f"{len(b['free'])} of {b['beds']} free here.", COLORS['quiet']
 
 
 class VisitFields(ctk.CTkFrame):
@@ -33,24 +40,26 @@ class VisitFields(ctk.CTkFrame):
     def __init__(self, parent, visit: dict | None = None, on_enter=None):
         super().__init__(parent, fg_color='transparent')
         self.visit = visit
-        self.boxes: dict = {}
+        self.rank = SoldierService().get_soldier_by_id(visit['soldier_id'])['rank'] if visit else RANKS[0]
         rows = [ctk.CTkFrame(self, fg_color='transparent') for _ in range(3 if visit else 2)]
         for row in rows:
             row.pack(anchor='w', pady=(0, 12))
-        b = self.boxes
+        b = self.boxes = {}
         b['reporting_date'] = add_field(rows[0], "Arrived on", DateBox)
-        b['reporting_time'] = add_field(rows[0], "Time", lambda p: make_entry(p, 120), "0800 or 08:00")
-        b['bed_no'] = add_field(rows[0], "Bed", lambda p: make_entry(p, 120), "")
+        b['reporting_time'] = add_field(rows[0], "Time", lambda p: make_entry(p, 110), "0800 or 08:00")
+        self.building = ctk.StringVar()
+        self.building_menu = add_field(rows[0], "Building", lambda p: make_option_menu(
+            p, [], self.building, 170, command=self._building_picked))
+        self.bed = add_field(rows[0], "Bed", lambda p: make_combo(p, 110, self._show_bed_note), "")
         b['expected_date'] = add_field(rows[1], "Expected to leave", DateBox)
         b['remark'] = add_field(rows[1], "Remark", lambda p: make_entry(p, 420))
         if visit:
             b['despatch_date'] = add_field(rows[2], "Left on", DateBox, "Blank if still in camp")
-            b['despatch_time'] = add_field(rows[2], "Time", lambda p: make_entry(p, 120))
+            b['despatch_time'] = add_field(rows[2], "Time", lambda p: make_entry(p, 110))
             self.mode = ctk.StringVar(value=visit.get('mode_of_dispatch') or '')
-            add_field(rows[2], "Travelled by", lambda p: make_option_menu(p, ['', *DISPATCH_MODES], self.mode, 180))
-        b['bed_no'].bind('<KeyRelease>', lambda e: self._show_bed_note())
-        for box in b.values():
-            if on_enter:
+            add_field(rows[2], "Travelled by", lambda p: make_option_menu(p, ['', *DISPATCH_MODES], self.mode, 170))
+        if on_enter:
+            for box in (*b.values(), self.bed):
                 getattr(box, 'entry', box).bind('<Return>', lambda e: on_enter())
         self.reset()
 
@@ -69,39 +78,73 @@ class VisitFields(ctk.CTkFrame):
             self._set(key, old.get(key) or '')
         if self.visit and not old.get('despatch_date'):
             self._set('despatch_time', '')
-        self._suggested = ''
+        self._suggested = None
+        self.update_beds()
+        if self.visit:
+            self.set_bed(old['bed_no'] or '')
+
+    def set_rank(self, rank: str):
+        self.rank = rank
         self.update_beds()
 
     def update_beds(self):
-        """Look at the beds again. A suggestion nobody changed follows the free beds."""
+        """Look at the beds again. A suggestion nobody changed follows the free beds and the rank."""
         self.beds = SoldierService().beds(self.visit['id'] if self.visit else None)
-        if not self.visit and self.boxes['bed_no'].get().strip() == self._suggested:
-            self._suggested = self.beds['next']
-            self._set('bed_no', self._suggested)
+        self.building_menu.menu.configure(values=[*(b['name'] for b in self.beds['buildings']), OTHER])
+        if not self.visit and self._suggested in (None, (self.building.get(), self.bed.get())):
+            building, bed = suggest_bed(self.beds, self.rank)
+            self._put_bed(building or OTHER, bed)
+            self._suggested = (self.building.get(), self.bed.get())
+        else:
+            self._put_bed(self.building.get(), self.bed.get())
+
+    def _put_bed(self, building, bed):
+        self.building.set(building)
+        free = next((b['free'] for b in self.beds['buildings'] if b['name'] == building), [])
+        self.bed.configure(values=free)
+        self.bed.set(bed)
         self._show_bed_note()
 
+    def _building_picked(self, building):
+        free = next((b['free'] for b in self.beds['buildings'] if b['name'] == building), [])
+        self._put_bed(building, free[0] if free else '')
+
+    def set_bed(self, text: str):
+        """Split 'Barrack A-7' into its two boxes."""
+        building, _, bed = text.rpartition('-')
+        known = next((b['name'] for b in self.beds['buildings'] if b['name'].lower() == building.lower()), None)
+        if known:
+            self._put_bed(known, bed)
+        elif text or not self.beds['buildings']:
+            self._put_bed(OTHER, text)
+        else:
+            self._put_bed(suggest_bed(self.beds, self.rank)[0] or OTHER, '')
+
     def _show_bed_note(self):
-        text, color = bed_note(self.beds, self.boxes['bed_no'].get())
-        self.boxes['bed_no'].hint.configure(text=text, text_color=color)
+        text, color = bed_note(self.beds, self.building.get(), self.bed.get(), self.rank)
+        self.bed.hint.configure(text=text, text_color=color)
 
     def values(self) -> dict:
+        bed = self.bed.get().strip()
+        if bed and self.building.get() != OTHER:
+            bed = f"{self.building.get()}-{int(bed) if bed.isdecimal() else bed}"
         data = {key: box.get().strip() for key, box in self.boxes.items()}
         if self.visit:
             data['mode_of_dispatch'] = self.mode.get()
-        return data
+        return {**data, 'bed_no': bed}
 
 
 class DetailFields(ctk.CTkFrame):
     """Army No, rank, name and contact details."""
 
-    def __init__(self, parent, on_enter=None):
+    def __init__(self, parent, on_enter=None, on_rank=None):
         super().__init__(parent, fg_color='transparent')
         rows = [ctk.CTkFrame(self, fg_color='transparent') for _ in range(2)]
         for row in rows:
             row.pack(anchor='w', pady=(0, 12))
         self.rank = ctk.StringVar(value=RANKS[0])
         self.boxes = {'army_no': add_field(rows[0], "Army No", make_entry)}
-        add_field(rows[0], "Rank", lambda p: make_option_menu(p, RANKS, self.rank, 140))
+        add_field(rows[0], "Rank", lambda p: make_option_menu(p, RANKS, self.rank, 140, command=on_rank))
         self.boxes['name'] = add_field(rows[0], "Name", lambda p: make_entry(p, 320))
         self.boxes['fmn'] = add_field(rows[1], "Unit or formation", make_entry)
         self.boxes['mobile_no'] = add_field(rows[1], "Mobile", make_entry)
@@ -174,3 +217,27 @@ class EditDetails(_EditDialog):
 
     def save(self, values, *user):
         return SoldierService().update_soldier(self.soldier['id'], values, *user)
+
+
+class EditBuilding(_EditDialog):
+    """A new building, or changes to an existing one."""
+
+    def __init__(self, ctrl, building, on_saved):
+        self.building = building or {'name': '', 'beds': '', 'used_by': 'Other ranks'}
+        super().__init__(ctrl, "Edit building" if building else "Add a building",
+                         "The app suggests its beds to the people it is for.", on_saved)
+
+    def make_fields(self):
+        row = ctk.CTkFrame(self, fg_color='transparent')
+        name = add_field(row, "Name", lambda p: make_entry(p, 200, self.building['name']))
+        beds = add_field(row, "Beds", lambda p: make_entry(p, 90, str(self.building['beds'])))
+        used_by = ctk.StringVar(value=self.building['used_by'])
+        add_field(row, "For", lambda p: make_option_menu(p, ['Other ranks', 'JCOs', 'Officers', 'Anyone'], used_by, 160))
+        for box in (name, beds):
+            box.bind('<Return>', lambda e: self._save())
+        row.boxes = {'name': name, 'beds': beds}
+        row.values = lambda: (name.get(), beds.get(), used_by.get())
+        return row
+
+    def save(self, values, *_user):
+        return SoldierService().save_building(*values, old_name=self.building['name'])

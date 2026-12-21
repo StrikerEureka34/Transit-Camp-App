@@ -1,5 +1,5 @@
 """
-Admin: users, number of beds, activity and export.
+Admin: users, buildings and beds, activity and export.
 """
 import os
 
@@ -9,8 +9,9 @@ from app.config import COLORS, FONT_FAMILY
 from app.database.db_manager import DatabaseManager
 from app.services.export_service import ExportService
 from app.services.soldier_service import SoldierService
+from app.ui.components.forms import EditBuilding
 from app.ui.components.styled_widgets import (
-    MessageBox, ModalDialog, Table, add_field, make_button, make_entry, make_label, make_option_menu, make_title)
+    ConfirmDialog, MessageBox, ModalDialog, Table, add_field, make_button, make_entry, make_label, make_option_menu, make_title)
 from app.utils.helpers import open_file_external
 
 
@@ -86,19 +87,28 @@ class AdminFrame(ctk.CTkFrame):
     # ── Beds ──────────────────────────────────────────────────────────────
 
     def _beds(self, tab):
-        row = ctk.CTkFrame(tab, fg_color='transparent')
-        row.pack(anchor='w', pady=(10, 0))
-        self.bed_total = add_field(row, "How many beds does the camp have?", lambda p: make_entry(p, 120),
-                                   "Beds are numbered from 1. New arrivals get the lowest free one.")
-        self.bed_total.bind('<Return>', lambda e: self._save_beds())
-        make_button(tab, "Save", self._save_beds, main=True).pack(anchor='w', pady=(10, 0))
+        make_label(tab, "New arrivals get the first free bed that suits their rank. The top building fills up first.",
+                   color=COLORS['quiet']).pack(anchor='w', pady=(10, 8))
+        make_button(tab, "Add a building", lambda: self._edit_building(None), main=True, width=150).pack(anchor='w', pady=(0, 14))
+        self.buildings = Table(tab, [("Building", 20), ("For", 16), ("Beds", 8), ("Free now", 10)],
+                               bold=0, buttons_width=300, empty="No buildings yet.")
+        self.buildings.pack(fill='both', expand=True)
 
-    def _save_beds(self):
-        ok, msg = SoldierService().set_bed_total(self.bed_total.get())
-        if ok:
-            self.ctrl.notify(msg)
-        else:
-            MessageBox(self.ctrl, "Not saved", msg)
+    def _edit_building(self, building):
+        EditBuilding(self.ctrl, building, self.refresh)
+
+    def _move_up(self, name):
+        SoldierService().move_building_up(name)
+        self.refresh()
+
+    def _remove_building(self, b):
+        def remove():
+            SoldierService().remove_building(b['name'])
+            self.refresh()
+        inside = b['beds'] - len(b['free'])
+        ConfirmDialog(self.ctrl, "Remove building", f"Remove {b['name']}?" + (
+            f"\n{inside} of its beds are in use. Those people stay on the list." if inside else ""),
+            remove, yes="Remove", no="Cancel")
 
     # ── Activity ──────────────────────────────────────────────────────────
 
@@ -142,5 +152,8 @@ class AdminFrame(ctk.CTkFrame):
         self.activity.show([{'cells': [log['timestamp'], log['username'] or '',
                                        log['action'].replace('_', ' ').capitalize(), log['details'] or '']}
                             for log in DatabaseManager.get_instance().get_audit_logs(100)])
-        self.bed_total.delete(0, 'end')
-        self.bed_total.insert(0, SoldierService().bed_total() or '')
+        self.buildings.show([{
+            'cells': [b['name'], b['used_by'], b['beds'], len(b['free'])],
+            'buttons': [("Remove", lambda b=b: self._remove_building(b)), ("Edit", lambda b=b: self._edit_building(b)),
+                        ("Move up", lambda b=b: self._move_up(b['name']))],
+        } for b in SoldierService().beds()['buildings']])

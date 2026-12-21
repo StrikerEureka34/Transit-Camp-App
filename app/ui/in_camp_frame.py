@@ -25,16 +25,16 @@ def expected_cell(visit: dict):
     return short_date(visit['expected_date'])
 
 
-def summary(visits: list[dict], beds: dict) -> str:
+def summary(visits: list[dict]) -> str:
     late = [v['late'] for v in visits if v['late'] is not None]
-    overdue, today = sum(n > 0 for n in late), late.count(0)
-    parts = [f"{len(visits)} {'person' if len(visits) == 1 else 'people'}."]
-    if beds['total']:
-        parts.append(f"{beds['free']} of {beds['total']} beds free.")
-    due = [f"{n} {word}" for n, word in ((overdue, "overdue"), (today, "due today")) if n]
-    if due:
-        parts.append(", ".join(due) + ".")
-    return "  ".join(parts)
+    counts = ((sum(n > 0 for n in late), "overdue"), (late.count(0), "due today"),
+              (sum(v['shared'] for v in visits), "sharing a bed"))
+    parts = [f"{len(visits)} {'person' if len(visits) == 1 else 'people'}"]
+    return ", ".join(parts + [f"{n} {word}" for n, word in counts if n]) + "."
+
+
+def free_beds(beds: dict) -> str:
+    return "Free beds: " + ", ".join(f"{b['name']} {len(b['free'])}" for b in beds['buildings']) if beds['buildings'] else ""
 
 
 class InCampFrame(ctk.CTkFrame):
@@ -49,6 +49,8 @@ class InCampFrame(ctk.CTkFrame):
         make_title(left, "In camp now").pack(anchor='w')
         self.summary = make_label(left, "", color=COLORS['quiet'])
         self.summary.pack(anchor='w')
+        self.free = make_label(left, "", color=COLORS['quiet'], wraplength=540)
+        self.free.pack(anchor='w')
 
         right = ctk.CTkFrame(top, fg_color='transparent')
         right.pack(side='right', anchor='n')
@@ -62,7 +64,7 @@ class InCampFrame(ctk.CTkFrame):
         self.problem = make_label(right, "", size=14, color=COLORS['red'])
         self.problem.pack(anchor='w')
 
-        self.table = Table(self, [("Bed", 9), ("Rank", 7), ("Name", 26), ("Unit", 16), ("Arrived", 14),
+        self.table = Table(self, [("Bed", 17), ("Rank", 8), ("Name", 25), ("Unit", 15), ("Arrived", 14),
                                   ("Days", 6), ("Expected to leave", 16)],
                            bold=2, buttons_width=100, empty="Nobody is in camp.")
         make_button(self, "Print this list", lambda: open_pdf(self.ctrl, in_camp_pages(), "In camp"),
@@ -85,10 +87,11 @@ class InCampFrame(ctk.CTkFrame):
     def refresh(self):
         svc = SoldierService()
         visits = svc.in_camp()
-        self.summary.configure(text=summary(visits, svc.beds()))
+        self.summary.configure(text=summary(visits))
+        self.free.configure(text=free_beds(svc.beds(visits=visits)))
         self.problem.configure(text="")
         self.table.show([{
-            'cells': [(f"{v['bed_no']} shared", COLORS['amber']) if v['shared']
+            'cells': [(v['bed_no'], COLORS['amber']) if v['shared']
                       else v['bed_no'] if bed_key(v['bed_no']) else ("No bed", COLORS['quiet']),
                       v['rank'], v['name'], v['fmn'] or '',
                       f"{short_date(v['reporting_date'])}  {v['reporting_time']}",

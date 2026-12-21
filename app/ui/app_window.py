@@ -251,7 +251,7 @@ class AppWindow(ctk.CTk):
         self._notice = self._notice_job = None
 
     def notify_arrival(self, soldier: dict, bed: str):
-        self.notify(f"{soldier['rank']} {soldier['name']} is in camp." + (f" Bed {bed}." if bed else ""))
+        self.notify(f"{soldier['rank']} {soldier['name']} is in camp." + (f" Bed: {bed}." if bed else ""))
 
     def mark_left(self, visit_id: int, who: str):
         """One click: they left now. The strip offers to undo it or add how they travelled."""

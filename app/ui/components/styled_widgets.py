@@ -54,16 +54,29 @@ def make_link(parent, text, command):
                          font=ctk.CTkFont(FONT_FAMILY, 15, 'bold'))
 
 
-def make_option_menu(parent, values, variable, width=200):
+def make_option_menu(parent, values, variable, width=200, command=None):
     border = ctk.CTkFrame(parent, corner_radius=4, border_width=1, fg_color=COLORS['paper'],
                           border_color=COLORS['line_dark'])
-    ctk.CTkOptionMenu(
-        border, values=values, variable=variable, width=width, height=38, corner_radius=4,
+    border.menu = ctk.CTkOptionMenu(
+        border, values=values, variable=variable, command=command, width=width, height=38, corner_radius=4,
         font=ctk.CTkFont(FONT_FAMILY, 16), dropdown_font=ctk.CTkFont(FONT_FAMILY, 15),
         fg_color=COLORS['paper'], button_color=COLORS['hover'], button_hover_color=COLORS['line'],
         text_color=COLORS['ink'], dropdown_fg_color=COLORS['paper'],
-        dropdown_hover_color=COLORS['hover'], dropdown_text_color=COLORS['ink']).pack(padx=2, pady=2)
+        dropdown_hover_color=COLORS['hover'], dropdown_text_color=COLORS['ink'])
+    border.menu.pack(padx=2, pady=2)
     return border
+
+
+def make_combo(parent, width, on_change):
+    """Pick from the list or type anything."""
+    combo = ctk.CTkComboBox(
+        parent, values=[], width=width, height=42, corner_radius=4, border_width=1,
+        font=ctk.CTkFont(FONT_FAMILY, 16), dropdown_font=ctk.CTkFont(FONT_FAMILY, 15),
+        fg_color=COLORS['paper'], border_color=COLORS['line_dark'], button_color=COLORS['hover'],
+        button_hover_color=COLORS['line'], text_color=COLORS['ink'], dropdown_fg_color=COLORS['paper'],
+        dropdown_hover_color=COLORS['hover'], dropdown_text_color=COLORS['ink'], command=lambda _: on_change())
+    combo.bind('<KeyRelease>', lambda e: on_change())
+    return combo
 
 
 def add_field(row, label, make, hint=None):

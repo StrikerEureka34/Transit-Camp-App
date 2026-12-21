@@ -97,7 +97,7 @@ class SoldierDetailFrame(ctk.CTkFrame):
         box = ctk.CTkFrame(parent, fg_color='transparent')
         box.pack(side='left', fill='both', expand=True)
         make_label(box, "Earlier visits", size=20, heading=True).pack(anchor='w', pady=(0, 6))
-        self.table = Table(box, [("Arrived", 14), ("Left", 14), ("Days", 6), ("Bed", 7), ("Travelled by", 13)],
+        self.table = Table(box, [("Arrived", 13), ("Left", 13), ("Days", 6), ("Bed", 15), ("Travelled by", 13)],
                            buttons_width=100, empty="No earlier visits.")
         self.table.pack(fill='both', expand=True)
         self.table.show([{

@@ -1,11 +1,12 @@
 """
 Soldier business-logic service.
 """
+import json
 import re
 from collections import Counter
 from datetime import date, datetime
-from itertools import count
 
+from app.config import BUILDINGS, JCOS, OFFICERS
 from app.database.db_manager import DatabaseManager
 from app.services.qr_service import QRService
 from app.utils.helpers import calculate_stay_duration, days_between, parse_date, short_date
@@ -17,9 +18,21 @@ from app.utils.validators import (
 
 
 def bed_key(bed: str) -> str:
-    """Form used to compare beds: ' 07' and '7' are the same bed."""
-    bed = (bed or '').strip().upper()
-    return str(int(bed)) if bed.isdecimal() else bed
+    """Form used to compare beds: 'barrack a-07' and 'Barrack A-7' are the same bed."""
+    return re.sub(r'0*(\d+)$', r'\1', (bed or '').strip().upper())
+
+
+def rank_group(rank: str) -> str:
+    return 'Officers' if rank in OFFICERS else 'JCOs' if rank in JCOS else 'Other ranks'
+
+
+def suggest_bed(beds: dict, rank: str) -> tuple[str, str]:
+    """(building, bed) for this rank: the first free one meant for them, or ('', '')."""
+    for used_by in (rank_group(rank), 'Anyone'):
+        for b in beds['buildings']:
+            if b['used_by'] == used_by and b['free']:
+                return b['name'], b['free'][0]
+    return '', ''
 
 
 def is_open(visit) -> bool:
@@ -135,8 +148,8 @@ class SoldierService:
         return self.db.search_soldiers(query)
 
     def whereabouts(self) -> dict[int, str]:
-        """{soldier id: 'In camp, bed 7' or 'Left 05 Aug'}"""
-        return {v['soldier_id']: "In camp" + (f", bed {v['bed_no']}" if v['bed_no'] else "") if is_open(v)
+        """{soldier id: 'In camp, Barrack A-7' or 'Left 05 Aug'}"""
+        return {v['soldier_id']: "In camp" + (f", {v['bed_no']}" if v['bed_no'] else "") if is_open(v)
                 else f"Left {short_date(v['despatch_date'])}" for v in self.db.get_last_visits()}
 
     def get_all(self) -> list[dict]:
@@ -205,8 +218,10 @@ class SoldierService:
             v['shared'] = bool(bed) and used[bed] > 1
             v['days'] = days_between(v['reporting_date'])
             v['late'] = days_between(v['expected_date'])
-        return sorted(visits, key=lambda v: (not bed_key(v['bed_no']), not bed_key(v['bed_no']).isdecimal(),
-                                             bed_key(v['bed_no']).zfill(8)))
+        order = {bed_key(f"{b['name']}-{n}"): (i, n)
+                 for i, b in enumerate(self.buildings()) for n in range(1, b['beds'] + 1)}
+        last = len(order)
+        return sorted(visits, key=lambda v: order.get(bed_key(v['bed_no']), (last, not bed_key(v['bed_no']))))
 
     def mark_left(self, visit_id: int, user_id: int | None = None, username: str = '') -> tuple[bool, str]:
         """The soldier leaves now."""
@@ -234,28 +249,56 @@ class SoldierService:
         self.db.add_audit_log(user_id, username, 'UNDO_LEFT', f"visit_id={visit_id}")
         return True, "is back in camp"
 
-    # ── Beds ──────────────────────────────────────────────────────────────
-    # ponytail: beds are numbers 1 to a total; add a beds table when barracks are needed
+    # ── Buildings and beds ────────────────────────────────────────────────
+    # A bed is stored on the visit as text, 'Barrack A-7', so old visits keep the name they had.
 
-    def bed_total(self) -> int:
-        return int(self.db.get_setting('bed_total', '0'))
+    def buildings(self) -> list[dict]:
+        saved = self.db.get_setting('buildings')
+        return json.loads(saved) if saved else [dict(b) for b in BUILDINGS]
 
-    def set_bed_total(self, text: str) -> tuple[bool, str]:
-        if not (text.strip().isdecimal() and int(text) < 10000):
-            return False, "Please type a whole number, for example 40."
-        self.db.set_setting('bed_total', int(text))
-        return True, "Number of beds saved."
+    def _save_buildings(self, buildings: list[dict]):
+        self.db.set_setting('buildings', json.dumps(buildings))
 
-    def beds(self, skip_visit: int | None = None) -> dict:
-        """'taken' {bed: who}, 'next' lowest free bed or '', 'total' (0 = not set), 'free' count."""
+    def save_building(self, name: str, beds: str, used_by: str, old_name: str = '') -> tuple[bool, str]:
+        """Add a building, or change the one called old_name. People in it move with its name."""
+        name, buildings = ' '.join(name.split()), self.buildings()
+        if not name or len(name) > 12:
+            return False, "Please give a short name, up to 12 letters."
+        if not (beds.strip().isdecimal() and 0 < int(beds) < 1000):
+            return False, "Number of beds must be a whole number, for example 30."
+        if any(b['name'].lower() == name.lower() and b['name'] != old_name for b in buildings):
+            return False, f"There is already a building called {name}."
+        new = {'name': name, 'beds': int(beds), 'used_by': used_by}
+        if old_name:
+            buildings = [new if b['name'] == old_name else b for b in buildings]
+            if name != old_name:
+                for v in self.db.visits_with_soldiers(is_open):
+                    if bed_key(v['bed_no']).startswith(bed_key(old_name) + '-'):
+                        self.db.update_visit(v['id'], {'bed_no': f"{name}-{v['bed_no'].rsplit('-', 1)[1]}"})
+        else:
+            buildings.append(new)
+        self._save_buildings(buildings)
+        return True, f"{name} saved."
+
+    def remove_building(self, name: str):
+        self._save_buildings([b for b in self.buildings() if b['name'] != name])
+
+    def move_building_up(self, name: str):
+        buildings = self.buildings()
+        i = [b['name'] for b in buildings].index(name)
+        if i:
+            buildings[i - 1:i + 1] = buildings[i], buildings[i - 1]
+            self._save_buildings(buildings)
+
+    def beds(self, skip_visit: int | None = None, visits: list[dict] | None = None) -> dict:
+        """'taken' {bed: who} and 'buildings', each with its 'free' bed numbers."""
+        if visits is None:
+            visits = self.db.visits_with_soldiers(is_open)
         taken = {bed_key(v['bed_no']): f"{v['rank']} {v['name']}"
-                 for v in self.db.visits_with_soldiers(is_open)
-                 if v['id'] != skip_visit and bed_key(v['bed_no'])}
-        total = self.bed_total()
-        numbers = range(1, total + 1) if total else count(1)
-        return {'taken': taken, 'total': total,
-                'next': next((str(n) for n in numbers if str(n) not in taken), ''),
-                'free': sum(str(n) not in taken for n in range(1, total + 1))}
+                 for v in visits if v['id'] != skip_visit and bed_key(v['bed_no'])}
+        return {'taken': taken, 'buildings': [
+            {**b, 'free': [str(n) for n in range(1, b['beds'] + 1) if bed_key(f"{b['name']}-{n}") not in taken]}
+            for b in self.buildings()]}
 
     # ── QR ────────────────────────────────────────────────────────────────
 

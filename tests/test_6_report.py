@@ -18,7 +18,6 @@ def on(offset):
 class DailyReport(unittest.TestCase):
     def setUp(self):
         _, self.svc = fresh_app()
-        self.svc.set_bed_total('10')
         self.n = 0
 
     def add(self, name, rank, came, went=None, expected=None, bed=''):
@@ -31,32 +30,36 @@ class DailyReport(unittest.TestCase):
 
     def test_strength_adds_up(self):
         self.add('Before And Gone', 'Sep', -5, -1)
-        self.add('Stays', 'Maj', -5, bed='1')
-        self.add('Leaves Today', 'Sub', -2, 0, bed='2')
-        self.add('Leaves Later', 'Sub', -2, 3, expected=-1, bed='3')
-        self.add('Comes Today', 'Sep', 0, expected=0, bed='4')
+        self.add('Stays', 'Maj', -5, bed='Officers-1')
+        self.add('Leaves Today', 'Sub', -2, 0, bed='JCO barrack-2')
+        self.add('Leaves Later', 'Sub', -2, 3, expected=-1, bed='JCO barrack-3')
+        self.add('Comes Today', 'Sep', 0, expected=0, bed='Barrack A-4')
         self.add('Comes And Goes', 'Sep', 0, 0)
         self.add('Comes Later', 'Sep', 2)
         r = rs.daily_report(DAY)
         names = {k: [v['name'] for v in r[k]] for k in ('arrived', 'left', 'overdue')}
         self.assertEqual(names, {'arrived': ['Comes Today', 'Comes And Goes'],
                                  'left': ['Leaves Today', 'Comes And Goes'], 'overdue': ['Leaves Later']})
-        self.assertEqual((r['opening'], r['closing']), (3, 3))
-        self.assertEqual(r['opening'] + len(r['arrived']) - len(r['left']), r['closing'])
-        self.assertEqual((r['officers'], r['jcos'], r['others'], r['beds']), (1, 1, 1, '7 of 10'))
+        rows = rs.strength_rows(r)
+        self.assertEqual(rows, [['Officers', 1, 0, 0, 1], ['JCOs', 2, 0, 1, 1], ['Other ranks', 0, 2, 1, 1],
+                                ['Total', 3, 2, 2, 3]])
+        for _, opening, arrived, left, closing in rows:
+            self.assertEqual(opening + arrived - left, closing)
+        self.assertEqual([len(b['free']) for b in r['buildings']], [29, 30, 9, 9])
         nxt = rs.daily_report(DAY + timedelta(days=1))
-        self.assertEqual(nxt['opening'], r['closing'])      # one day's closing is the next day's opening
+        self.assertEqual(len(nxt['opening']), len(r['closing']))      # one day's closing is the next day's opening
 
     def test_every_rank_is_counted_once(self):
-        self.assertFalse(rs.OFFICERS & rs.JCOS)
-        self.assertLessEqual(rs.OFFICERS | rs.JCOS, set(config.RANKS))
+        self.assertFalse(config.OFFICERS & config.JCOS)
+        self.assertLessEqual(config.OFFICERS | config.JCOS, set(config.RANKS))
 
     def test_a_busy_day_runs_onto_more_pages(self):
         self.assertEqual(len(rs.report_pages(DAY)), 1)
         for i in range(60):
             self.svc.db.create_soldier({'army_no': f'{i}X', 'rank': 'Sep', 'name': 'A Rather Long Name ' * 4},
-                                       {'reporting_date': on(0), 'reporting_time': '08:00'})
-        pages = rs.report_pages(DAY)
+                                       {'reporting_date': on(0), 'reporting_time': '08:00', 'expected_date': on(-1)})
+        self.assertEqual(len(rs.report_pages(DAY)), 1)              # the overview never does
+        pages = rs.report_pages(DAY, detailed=True)
         self.assertGreater(len(pages), 1)
         path = rs.save_pdf(pages, 'Busy')
         with open(path, 'rb') as f:
@@ -69,7 +72,7 @@ class DailyReport(unittest.TestCase):
         self.svc.update_soldier(1, {'mobile_no': '9123456789', 'identity_card_no': 'IC777'})
         written = []
         with patch.object(rs._Pages, 'text', lambda self, x, text, *a, **k: written.append(str(text))):
-            rs.report_pages(DAY)
+            rs.report_pages(DAY, detailed=True)
             rs.in_camp_pages()
         self.assertIn('Private Man', written)
         self.assertFalse([t for t in written if '9123456789' in t or 'IC777' in t])
@@ -96,7 +99,10 @@ class ReportScreen(UITest):
         self.click(report, '<')
         self.assertEqual(report.day, date.today() - timedelta(days=1))
         self.click(report, 'Open to print')
-        self.assertEqual(self.opened, [f'Daily report {report.day:%Y-%m-%d}.pdf'])
+        self.assertEqual(self.opened, [f'Daily report {report.day:%Y-%m-%d} overview.pdf'])
+        report.kind.set('  Detailed  ')
+        self.click(report, 'Open to print')
+        self.assertEqual(self.opened.pop(), f'Daily report {report.day:%Y-%m-%d} detailed.pdf')
         report.date.set('01-01-2999')
         self.click(report, 'Open to print')
         self.assertIn('earlier date', report.problem.cget('text'))
