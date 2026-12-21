@@ -170,6 +170,12 @@ class AppWindow(ctk.CTk):
         cover.update()
         return cover
 
+    def _open_guide(self):
+        try:
+            open_file_external(config.GUIDE_FILE)
+        except OSError:
+            MessageBox(self, "Guide not found", "It should be next to the app, with the name User guide.pdf.")
+
     def _other_view(self) -> str:
         return "Indoor view" if self._view == 'outdoor' else "Outdoor view"
 
@@ -183,8 +189,10 @@ class AppWindow(ctk.CTk):
         self._bar_button(bar, "Log out", self._logout).pack(side='right', padx=(0, 18))
         make_label(bar, self.auth.username, size=14, color=COLORS['bar_text']).pack(side='right', padx=(0, 6))
 
+        self._bar_button(bar, "Help", self._open_guide).pack(side='right')
+        self.bind('<F1>', lambda e: self._open_guide())
         self._view_button = self._bar_button(bar, self._other_view(), self._switch_view)
-        self._view_button.pack(side='right', padx=(0, 10))
+        self._view_button.pack(side='right')
 
         self._content = ctk.CTkFrame(self, fg_color='transparent')
         self._content.pack(fill='both', expand=True, padx=28, pady=18)

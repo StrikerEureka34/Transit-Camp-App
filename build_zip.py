@@ -59,7 +59,7 @@ def make_zip() -> str:
     sys.path.insert(0, ROOT)
     version = next(line.split('"')[1] for line in open(os.path.join(ROOT, 'app', 'config.py'), encoding='utf-8')
                    if line.startswith('APP_VERSION'))
-    for source, name in (('INSTALL.txt', 'READ ME FIRST.txt'), ('TROUBLESHOOTING.md', 'Troubleshooting.txt')):
+    for source, name in (('INSTALL.txt', 'READ ME FIRST.txt'), ('docs/User guide.pdf', 'User guide.pdf')):
         shutil.copy(os.path.join(ROOT, source), os.path.join(FOLDER, name))
     path = os.path.join(ROOT, f'TransitCamp_v{version}.zip')
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:

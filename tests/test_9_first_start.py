@@ -99,6 +99,15 @@ class ArrivalTime(UITest):
 
 
 class Views(UITest):
+    def test_help_opens_the_guide_or_says_where_it_should_be(self):
+        self.login()
+        self.click(self.app, 'Help')
+        self.assertEqual(self.opened, ['User guide.pdf'])
+        self.assertTrue(os.path.isfile(config.GUIDE_FILE))
+        with patch.object(app_window, 'open_file_external', side_effect=FileNotFoundError):
+            self.click(self.app, 'Help')
+        self.assertIn('User guide.pdf', self.message())
+
     def test_lists_out_of_sight_get_the_new_colours_when_opened(self):
         self.login()
         for name in ('search', 'admin', 'home'):

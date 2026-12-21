@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transit Camp: User guide</title>
+<style>
+@page { size: A4; margin: 17mm 18mm 18mm;
+  @bottom-left { content: "Transit Camp user guide"; font: 9pt "Segoe UI"; color: #59645B; }
+  @bottom-right { content: "Page " counter(page); font: 9pt "Segoe UI"; color: #59645B; } }
+* { box-sizing: border-box; }
+body { font: 12.5pt/1.5 "Segoe UI", Arial, sans-serif; color: #2B332D; margin: 0; }
+section { break-before: page; }
+h1 { font: 27pt/1.15 Bahnschrift, "Segoe UI"; margin: 0 0 2mm; }
+h2 { font: 21pt/1.2 Bahnschrift, "Segoe UI"; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 1.5pt solid #437353; }
+h3 { font-size: 13.5pt; margin: 5mm 0 1mm; }
+p { margin: 0 0 2.5mm; }
+ol, ul { margin: 0 0 3mm; padding-left: 7mm; }
+li { margin-bottom: 1.4mm; }
+b { font-weight: 600; }
+img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4mm; }
+.tip { background: #EDF0E8; border-left: 3pt solid #437353; padding: 2.5mm 4mm; margin: 4mm 0; break-inside: avoid; }
+.tip p:last-child { margin: 0; }
+.who { float: right; font-size: 10pt; color: #59645B; margin-top: 3mm; }
+.index { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+.index td { padding: 1.5mm 0; border-bottom: .5pt solid #D2D9CE; }
+.index td:last-child { text-align: right; width: 14mm; }
+.index a { color: inherit; text-decoration: none; }
+.index th { text-align: left; font-size: 10pt; color: #437353; padding: 3.2mm 0 .6mm; }
+.card { width: 100%; border-collapse: collapse; }
+.card td { border-bottom: .5pt solid #96A297; padding: 2.1mm 2mm 2.1mm 0; vertical-align: top; }
+.card td:first-child { width: 36%; font-weight: 600; }
+.shot { position: relative; }
+.shot i { position: absolute; width: 6mm; height: 6mm; border-radius: 50%; background: #A3281E; color: #fff; font: 600 10pt/6mm "Segoe UI"; text-align: center; }
+.q { font-weight: 600; margin: 3.4mm 0 .4mm; break-after: avoid; }
+.q + p { margin: 0; }
+</style>
+</head>
+<body>
+
+<h1>Transit Camp</h1>
+<p style="font-size:13pt">User guide. Who is in camp, who is coming and going, and where they sleep.</p>
+
+<table class="index">
+<tr><th colspan="2">Start here</th></tr>
+<tr><td><a href="#start">Opening the app for the first time</a></td><td>2</td></tr>
+<tr><td><a href="#home">The main screen</a></td><td>3</td></tr>
+<tr><th colspan="2">Every day</th></tr>
+<tr><td><a href="#add">How to add a new soldier</a></td><td>4</td></tr>
+<tr><td><a href="#back">When a soldier comes back</a></td><td>5</td></tr>
+<tr><td><a href="#leave">When a soldier leaves</a></td><td>6</td></tr>
+<tr><td><a href="#find">How to find someone, sort and filter</a></td><td>7</td></tr>
+<tr><td><a href="#fix">How to correct a mistake</a></td><td>8</td></tr>
+<tr><td><a href="#report">How to print the daily report</a></td><td>9</td></tr>
+<tr><td><a href="#labels">Labels and the scanner</a></td><td>10</td></tr>
+<tr><th colspan="2">For the admin</th></tr>
+<tr><td><a href="#backup">How to take a backup</a></td><td>11</td></tr>
+<tr><td><a href="#restore">How to bring back a backup</a></td><td>12</td></tr>
+<tr><td><a href="#beds">How to set up buildings and beds</a></td><td>13</td></tr>
+<tr><td><a href="#users">How to add users and change passwords</a></td><td>14</td></tr>
+<tr><td><a href="#move">Moving to another laptop, or to a new version</a></td><td>15</td></tr>
+<tr><th colspan="2">Help</th></tr>
+<tr><td><a href="#faq">Common questions</a></td><td>16</td></tr>
+<tr><td><a href="#wrong">When something does not work</a></td><td>18</td></tr>
+<tr><td><a href="#card">One-page summary to keep at the desk</a></td><td>19</td></tr>
+</table>
+
+<section id="start">
+<h2>Opening the app for the first time</h2>
+<p>You need a laptop with Windows 10 or 11. You do not need internet, now or later.</p>
+<ol>
+<li>Copy the ZIP file to the laptop.</li>
+<li>Right-click it, choose <b>Extract All</b>, then click <b>Extract</b>.</li>
+<li>Open the new folder. Inside is a folder called <b>Transit Camp</b>. Move it to the Desktop or Documents.</li>
+<li>Open that folder and double-click <b>Transit Camp</b>, the green icon with the letters TC.</li>
+<li>Choose a password and type it twice. Your username is <b>admin</b>.</li>
+<li>Click <b>Save and continue</b>. The app is ready.</li>
+</ol>
+<div class="tip"><p><b>Write the password down and lock it away.</b> Nobody can find out a forgotten password. This is why it helps to have a second admin. See page 14.</p></div>
+<h3>If Windows says it protected your PC</h3>
+<p>Windows shows this for apps it has not seen before. Click <b>More info</b>, then <b>Run anyway</b>.</p>
+<h3>Keep everything together</h3>
+<p>The app keeps your records inside the Transit Camp folder. Do not take files out of it or delete any of them.</p>
+<p>To have an icon on the Desktop, right-click the green icon, choose <b>Show more options</b> if you see it, then <b>Send to</b> and <b>Desktop</b>.</p>
+<h3>Next</h3>
+<p>The app comes with four example buildings. Change them to match your camp before you start. Page 13 shows how.</p>
+</section>
+
+<section id="home">
+<h2>The main screen</h2>
+<p>This is what you see after you log in. It lists everyone who is in camp now.</p>
+<div class="shot"><img src="home.png" alt="The In camp screen">
+<i style="left:57.3%;top:10.4%">1</i><i style="left:88.6%;top:10.4%">2</i><i style="left:83%;top:26.2%">3</i><i style="left:96.6%;top:32.4%">4</i><i style="left:14.9%;top:92%">5</i><i style="left:69.4%;top:1.3%">6</i></div>
+<ol>
+<li><b>Show</b> lets you see only some people, such as those who are overdue.</li>
+<li><b>Scan or type here.</b> This one box is for every arrival. It takes a label or an Army No.</li>
+<li><b>Expected to leave</b> turns amber when someone is due today, and red when they are overdue.</li>
+<li><b>Mark left</b> is for when someone leaves.</li>
+<li><b>Print this list</b> prints the people you see.</li>
+<li><b>Outdoor view</b> has strong colours that you can read in the sun. Click it again to go back.</li>
+</ol>
+<p>Click anywhere on a person's row to open their page.</p>
+<div class="tip"><p>There is no Save button for the list. The app stores every arrival and departure as soon as you click.</p></div>
+</section>
+
+<section id="add">
+<h2>How to add a new soldier</h2>
+<p>Use this when someone comes to the camp for the first time.</p>
+<ol>
+<li>On <b>In camp</b>, type their Army No in the box and press <b>Enter</b>.</li>
+<li>The Register screen opens with the Army No filled in. Choose the <b>rank</b> and type the <b>name</b>.</li>
+<li>Add the unit, mobile and identity card if you have them. You can also do that later.</li>
+<li>Check the time and the bed. The app has already filled them in.</li>
+<li>Click <b>Register</b>.</li>
+</ol>
+<img src="register.png" alt="The Register screen">
+<p>The print window opens so that you can print their label. If you have no printer, close it. You can print the label another day.</p>
+<h3>About the bed</h3>
+<p>The app picks the first free bed for that rank. To use another one, choose a different <b>building</b> or <b>bed</b>. For a tent or any other place, choose <b>Other</b> and type its name.</p>
+</section>
+
+<section id="back">
+<h2>When a soldier comes back</h2>
+<p>Someone who has been here before is already in the app. You do not need to type their details again.</p>
+<ol>
+<li>On <b>In camp</b>, scan their label. If they do not have it, type their Army No and press <b>Enter</b>.</li>
+<li>The Arrival screen opens with their name at the top. Check that it is the right person.</li>
+<li>Check the bed, then click <b>Save arrival</b>.</li>
+</ol>
+<img src="arrival.png" alt="The Arrival screen">
+<p>Has their rank, unit or mobile changed? Click <b>Edit details</b> next to their name before you save.</p>
+<div class="tip"><p>If you know when they will go, fill in <b>Expected to leave</b>. The app then shows you who is due and who is overdue. This is only a plan. It never marks anyone as left.</p></div>
+</section>
+
+<section id="leave">
+<h2>When a soldier leaves</h2>
+<ol>
+<li>On <b>In camp</b>, find their row.</li>
+<li>Click <b>Mark left</b>. The app writes down the date and time, and their bed is free again.</li>
+</ol>
+<img src="left.png" alt="The message after Mark left">
+<h3>Clicked the wrong person?</h3>
+<p>Click <b>Undo</b> at the bottom of the window. They are back in camp with the same bed.</p>
+<h3>They left earlier, or you want to note how they travelled</h3>
+<p>Click <b>Change time or travel</b> at the bottom of the window. Correct the date or time, choose how they travelled, then click <b>Save</b>.</p>
+<p>These two links go away after about 15 seconds. After that, use page 8.</p>
+</section>
+
+<section id="find">
+<h2>How to find someone, sort and filter</h2>
+<h3>Someone who is in camp, or was here before</h3>
+<p>Click <b>Search</b> and type a name, Army No, unit, rank or mobile. The results appear while you type. The last column shows where they are now. Click a row to see all their visits.</p>
+<h3>Only some of the people</h3>
+<p>On <b>In camp</b>, use the <b>Show</b> box. You can choose people who are overdue, due today or without a bed, one group of ranks, or one building.</p>
+<img src="filter.png" alt="The list with a filter">
+<h3>In a different order</h3>
+<p>Click the heading of a column, for example <b>Name</b> or <b>Expected to leave</b>. Click it again for the opposite order, and a third time for the usual order.</p>
+<h3>Long lists</h3>
+<p>A list shows 50 people at a time. Click <b>Next page</b> at the bottom for more.</p>
+<div class="tip"><p>Somebody missing from the list? Check that <b>Show</b> says <b>Everyone</b>.</p></div>
+</section>
+
+<section id="fix">
+<h2>How to correct a mistake</h2>
+<p>First open the person: click their row on <b>In camp</b>, or find them in <b>Search</b>.</p>
+<img src="person.png" alt="A soldier's page">
+<h3>Name, rank, Army No, unit, mobile or identity card</h3>
+<p>Click <b>Edit details</b>, change it, then click <b>Save</b>.</p>
+<h3>Bed, arrival time or remark</h3>
+<p>Click <b>Edit visit</b>, change it, then click <b>Save</b>. For an old visit, use the <b>Edit</b> button on its row under Earlier visits.</p>
+<h3>Marked as left by mistake, and Undo is gone</h3>
+<ol>
+<li>Under <b>Earlier visits</b>, click <b>Edit</b> on the top row.</li>
+<li>Clear the <b>Left on</b> date and the <b>Time</b> next to it.</li>
+<li>Click <b>Save</b>. They are in camp again.</li>
+</ol>
+<p>The app has no button to delete a soldier. If you typed something wrong, correct it.</p>
+</section>
+
+<section id="report">
+<h2>How to print the daily report</h2>
+<ol>
+<li>Click <b>Daily report</b>. It opens on today. For another day, use the arrows or type a date.</li>
+<li>Choose <b>Overview</b> or <b>Detailed</b>.</li>
+<li>Click <b>Open to print or save</b>. The report opens as a PDF, and you print it from there.</li>
+</ol>
+<img src="report.png" alt="The Daily report screen">
+<p><b>Overview</b> is one page with the numbers: how many were here, arrived, left and stayed, how many beds are free, and who is overdue.</p>
+<p><b>Detailed</b> has the same numbers, and then the name of everyone who arrived, left or stayed.</p>
+<div class="tip"><p>Reports have names on them and are not locked with a password. Treat the paper and the PDF like any other camp record. The PDFs are in the Transit Camp folder, under <b>data</b> and then <b>reports</b>.</p></div>
+</section>
+
+<section id="labels">
+<h2>Labels and the scanner</h2>
+<h3>Using the scanner</h3>
+<ol>
+<li>Plug the scanner into a USB port. Wait a few seconds. There is nothing to install.</li>
+<li>Go to <b>In camp</b> and scan the <b>striped barcode</b> on the label.</li>
+<li>The person's page opens by itself. You do not need to press Enter.</li>
+</ol>
+<p>Most scanners cannot read the square code. It is there for phones and other readers.</p>
+<h3>Printing a label again</h3>
+<p>Open the person's page and click <b>Print label</b>. The printed label has only the barcode and a number, without the name or Army No.</p>
+<img src="label.png" alt="A printed label" style="width:62%">
+<h3>If the scanner does nothing</h3>
+<ul>
+<li>Does it beep? If not, hold it 10 to 20 cm from the paper and try a clean, flat label.</li>
+<li>It beeps but nothing opens? Click inside the scan box on <b>In camp</b>, then scan again.</li>
+<li>Scan from paper. Most scanners cannot read a screen.</li>
+<li>Take the plug out and put it into another USB port.</li>
+</ul>
+<p>You can always type the Army No instead.</p>
+</section>
+
+<section id="backup">
+<span class="who">Admin only</span><h2>How to take a backup</h2>
+<p>The app makes a backup by itself every day that someone logs in. It keeps the last 30. These copies are on the same laptop, so they do not help if the laptop is lost or broken.</p>
+<p><b>Once a week, copy a backup to a USB drive:</b></p>
+<ol>
+<li>Plug in the USB drive.</li>
+<li>Click <b>Backup</b>, then <b>Copy to a USB drive</b>.</li>
+<li>Choose the USB drive and click <b>Select Folder</b>.</li>
+<li>Wait for the message <b>Backup copied</b>, then take the drive out.</li>
+<li>Lock the drive away.</li>
+</ol>
+<img src="backup.png" alt="The Backup screen">
+<p>If nobody has done this for 7 days, the app reminds you when you log in. Click <b>Copy now</b> in the reminder.</p>
+<div class="tip"><p><b>A backup can be opened by anyone who has it.</b> It holds all the records and the key that unlocks them. Never leave the drive lying around.</p></div>
+</section>
+
+<section id="restore">
+<span class="who">Admin only</span><h2>How to bring back a backup</h2>
+<p>Do this only if records are lost or damaged. Everything goes back to how it was when the backup was made. Anything added after that is no longer in the app.</p>
+<h3>From this laptop</h3>
+<ol>
+<li>Click <b>Backup</b>. The newest backup is at the top.</li>
+<li>Click <b>Restore</b> on the one you want, then <b>Restore</b> again to confirm.</li>
+<li>Log in. Use the username and password from the time of that backup.</li>
+</ol>
+<h3>From a USB drive</h3>
+<ol>
+<li>Plug in the drive.</li>
+<li>Click <b>Backup</b>, then <b>Restore from a file</b>.</li>
+<li>Choose the file. Its name starts with <b>backup_</b> followed by the date.</li>
+<li>Click <b>Restore</b> to confirm, then log in.</li>
+</ol>
+<h3>If the app says the records are damaged</h3>
+<p>This can happen after a sudden power cut. When you open the app, it offers to bring back the latest backup. Click <b>Yes</b>. Then add the arrivals and departures since that backup again.</p>
+<div class="tip"><p>Restored the wrong backup? The records from before are still in the <b>data</b> folder, in files that end with <b>before_restore</b>. Do not restore again. Ask the person who looks after the app.</p></div>
+</section>
+
+<section id="beds">
+<span class="who">Admin only</span><h2>How to set up buildings and beds</h2>
+<p>Click <b>Admin</b>, then <b>Beds</b>. The app comes with four example buildings.</p>
+<img src="beds.png" alt="The Beds screen">
+<ul>
+<li><b>Edit</b> changes the name, the number of beds, or who the building is for.</li>
+<li><b>Add a building</b> adds a new one.</li>
+<li><b>Move up</b> changes the order. The building at the top fills up first.</li>
+<li><b>Remove</b> takes a building off the list. If people are sleeping there, they stay in camp and keep their bed name.</li>
+</ul>
+<h3>Who gets which bed</h3>
+<p>Each building is for Other ranks, JCOs, Officers or Anyone. A new arrival gets the first free bed in a building for their rank. If those are full, the app looks for a building for Anyone.</p>
+<p>You can still put anybody in any bed. The app tells you if the bed is taken or meant for another group, and then lets you decide.</p>
+</section>
+
+<section id="users">
+<span class="who">Admin only</span><h2>How to add users and change passwords</h2>
+<p>Give each person their own username. The app notes who did what, and you can see it under <b>Admin</b>, then <b>Activity</b>.</p>
+<img src="users.png" alt="The Users screen">
+<h3>Add a user</h3>
+<ol>
+<li>Click <b>Admin</b>. You are on <b>Users</b>.</li>
+<li>Type a username and a password of at least 6 characters.</li>
+<li>Choose the role, then click <b>Add user</b>.</li>
+</ol>
+<p>An <b>operator</b> can do all the daily work. An <b>admin</b> can also use Admin and Backup.</p>
+<h3>Someone forgot their password, or you want to change yours</h3>
+<p>Click <b>New password</b> on their row, type a new one and click <b>Save</b>.</p>
+<h3>Someone has been posted out</h3>
+<p>Click <b>Disable</b>. They can no longer log in. Everything they entered stays.</p>
+<div class="tip"><p><b>Make a second admin.</b> If the only admin forgets the password, nobody can set a new one.</p></div>
+</section>
+
+<section id="move">
+<span class="who">Admin only</span><h2>Moving to another laptop, or to a new version</h2>
+<h3>Another laptop</h3>
+<ol>
+<li>Close the app.</li>
+<li>Copy the whole <b>Transit Camp</b> folder to a USB drive.</li>
+<li>Copy it from the drive to the Desktop or Documents of the new laptop.</li>
+<li>Open the app there and check that everyone is on the list.</li>
+<li>Stop using the old laptop. Two laptops do not share records.</li>
+</ol>
+<p>Then delete the folder from the USB drive and the old laptop, or lock both away. They hold all your records.</p>
+<h3>A new version of the app</h3>
+<ol>
+<li>In the old app, click <b>Backup</b>, then <b>Back up now</b>. Close the app.</li>
+<li>Extract the new ZIP. Do not open the new app yet.</li>
+<li>Open the old Transit Camp folder and copy the folder called <b>data</b>.</li>
+<li>Paste it into the new Transit Camp folder.</li>
+<li>Open the new app and check that everyone is on the list.</li>
+</ol>
+<p>Keep the old folder until you are sure that everything is there.</p>
+<div class="tip"><p>Always copy the <b>data</b> folder as a whole. One file in it is hidden, and without that file the records cannot be opened.</p></div>
+</section>
+
+<section id="faq">
+<h2>Common questions</h2>
+<p class="q">Does the app need internet?</p>
+<p>No, never.</p>
+<p class="q">Do I have to type the date and time?</p>
+<p>No. The app takes them from the laptop. Change them only if someone came or left at another time.</p>
+<p class="q">What if the laptop's clock is wrong?</p>
+<p>Then the times in the app are wrong too. Right-click the clock in the corner of the screen, choose <b>Adjust date and time</b>, and set it. If the clock is far behind, the app warns you when you log in.</p>
+<p class="q">What if the power goes off?</p>
+<p>Everything you saved stays. A form that you had not saved yet has to be typed again.</p>
+<p class="q">Someone left yesterday and nobody marked it.</p>
+<p>Click <b>Mark left</b>, then <b>Change time or travel</b>, and put in the right date and time.</p>
+<p class="q">Someone does not know their Army No.</p>
+<p>Look for their name in <b>Search</b>. If they are new, you need an Army No to register them.</p>
+<p class="q">The app says "Already registered".</p>
+<p>That Army No is already in the app. Check the name it shows. If it is the same person, click <b>Yes, open</b>. If not, one of the two numbers was typed wrong.</p>
+<p class="q">Can two people have the same bed?</p>
+<p>Yes. The app shows who is already there and lets you save anyway. Both show in amber on the list.</p>
+<p class="q">Everyone has left the camp. Are their records gone?</p>
+<p>No. Find anyone in <b>Search</b>, with all their visits.</p>
+
+<p class="q" style="break-before:page">How do I put a soldier in a tent?</p>
+<p>Under <b>Building</b>, choose <b>Other</b>, then type the place in the <b>Bed</b> box, for example Tent 4.</p>
+<p class="q">Can I get all the records in Excel?</p>
+<p>Yes, if you are an admin. Click <b>Admin</b>, then <b>Export</b>, then <b>Excel file</b>. The file is not locked, so keep it safe.</p>
+<p class="q">Can two of us use the app at the same time?</p>
+<p>Not on two laptops. On one laptop you can take turns. Click <b>Log out</b> when you hand over, so that the next person logs in with their own name.</p>
+<p class="q">Can I delete someone?</p>
+<p>No. You can correct their details, or mark them as left.</p>
+<p class="q">I forgot my password.</p>
+<p>Ask an admin. They can set a new one in a few seconds. See page 14.</p>
+</section>
+
+<section id="wrong">
+<h2>When something does not work</h2>
+<p class="q">The app does not open.</p>
+<p>Check that you extracted the ZIP first. The app cannot run from inside it. See page 2.</p>
+<p class="q">I double-click and nothing new happens.</p>
+<p>The app is probably open already. Look for the green TC icon at the bottom of the screen.</p>
+<p class="q">It says "Cannot save here".</p>
+<p>Move the whole Transit Camp folder to the Desktop or Documents and open it again.</p>
+<p class="q">It says "Cannot open the records".</p>
+<p>A hidden file is missing from the <b>data</b> folder. This happens when only some files were copied. Copy the whole <b>data</b> folder again from the old laptop, or bring back a backup. See page 12.</p>
+<p class="q">The antivirus removed the app.</p>
+<p>Some antivirus programs do this with apps they do not know. Ask the person who looks after your laptops to allow the Transit Camp folder.</p>
+<p class="q">Nothing prints.</p>
+<p>Check that the printer is on and has paper. In Windows, open <b>Settings</b>, then <b>Printers &amp; scanners</b>, and see if it is there. If the only choice is Microsoft Print to PDF, the printer is not set up yet.</p>
+<p class="q">The scanner does nothing.</p>
+<p>See page 10. Until it works, type the Army No.</p>
+<p class="q">It says "Something went wrong".</p>
+<p>Try the same thing once more. If it happens again, close the app and open it.</p>
+<h3>If you still need help</h3>
+<p>Write down what you clicked and what the app said. In the Transit Camp folder, open <b>data</b> and find the file <b>error_log.txt</b>. Give both to the person who looks after the app.</p>
+<div class="tip"><p>Give them only that one file. Do not send the whole <b>data</b> folder, because it holds everyone's records.</p></div>
+</section>
+
+<section id="card">
+<h2>One-page summary to keep at the desk</h2>
+<table class="card">
+<tr><td>Someone arrives</td><td><b>In camp</b>: scan the label or type the Army No, press Enter. Check the bed, then save.</td></tr>
+<tr><td>Someone leaves</td><td><b>In camp</b>: click <b>Mark left</b> on their row.</td></tr>
+<tr><td>Wrong person marked left</td><td>Click <b>Undo</b> at the bottom of the window.</td></tr>
+<tr><td>Find a person</td><td><b>Search</b>: type the name or Army No.</td></tr>
+<tr><td>Who should have left already?</td><td><b>In camp</b>: set <b>Show</b> to <b>Overdue</b>.</td></tr>
+<tr><td>Change a bed</td><td>Click their row, then <b>Edit visit</b>.</td></tr>
+<tr><td>Print who is here</td><td><b>In camp</b>: click <b>Print this list</b>.</td></tr>
+<tr><td>Daily report</td><td><b>Daily report</b>: choose Overview or Detailed, then <b>Open to print or save</b>.</td></tr>
+<tr><td>Print a label again</td><td>Click their row, then <b>Print label</b>.</td></tr>
+<tr><td>Working in the sun</td><td>Click <b>Outdoor view</b> at the top.</td></tr>
+<tr><td>End of your shift</td><td>Click <b>Log out</b> at the top.</td></tr>
+<tr><td>Once a week (admin)</td><td><b>Backup</b>: click <b>Copy to a USB drive</b>. Lock the drive away.</td></tr>
+<tr><td>This guide</td><td>Click <b>Help</b> at the top, or press F1.</td></tr>
+</table>
+<h3>Fill in for your camp</h3>
+<p style="margin:0">Do not write passwords here.</p>
+<table class="card">
+<tr><td>Admin</td><td></td></tr>
+<tr><td>Second admin</td><td></td></tr>
+<tr><td>Who looks after the app</td><td></td></tr>
+<tr><td>Where the backup is kept</td><td></td></tr>
+</table>
+</section>
+</body>
+</html>

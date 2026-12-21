@@ -17,6 +17,7 @@ QR_DIR = os.path.join(DATA_DIR, 'qr_codes')
 DB_PATH = os.path.join(DATA_DIR, 'transit_camp.db')
 KEY_FILE = os.path.join(DATA_DIR, '.keyfile')
 LOG_FILE = os.path.join(DATA_DIR, 'error_log.txt')
+GUIDE_FILE = os.path.join(BASE_DIR, *([] if getattr(sys, 'frozen', False) else ['docs']), 'User guide.pdf')
 
 # Ensure directories exist
 for _d in [DATA_DIR, BACKUP_DIR, QR_DIR]:
