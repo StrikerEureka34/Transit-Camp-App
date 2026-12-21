@@ -7,7 +7,7 @@ Read this first
 
 2. Move the "Transit Camp" folder to the Desktop or Documents.
 
-3. Open the folder and double-click "Transit Camp" (the green TC icon).
+3. Open the folder and double-click "Transit Camp" (the green tent icon).
 
 4. Choose a password. Your username is:  admin
    Write the password down and lock it away. It cannot be recovered.

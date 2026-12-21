@@ -18,6 +18,7 @@ DB_PATH = os.path.join(DATA_DIR, 'transit_camp.db')
 KEY_FILE = os.path.join(DATA_DIR, '.keyfile')
 LOG_FILE = os.path.join(DATA_DIR, 'error_log.txt')
 GUIDE_FILE = os.path.join(BASE_DIR, *([] if getattr(sys, 'frozen', False) else ['docs']), 'User guide.pdf')
+ICON_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icon.ico')
 
 # Ensure directories exist
 for _d in [DATA_DIR, BACKUP_DIR, QR_DIR]:

@@ -320,6 +320,9 @@ class ModalDialog(ctk.CTkToplevel):
         self.bind('<Escape>', lambda e: self.destroy())
         self.after(50, self._center)
 
+    def iconbitmap(self, *_):
+        """CustomTkinter calls this to put its own icon on every pop-up. Keep ours."""
+
     def _center(self):
         self.update_idletasks()
         over = self.master.winfo_toplevel()

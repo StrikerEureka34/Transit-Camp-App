@@ -20,21 +20,13 @@ NAME = 'Transit Camp'
 FOLDER = os.path.join(BUILD, 'dist', NAME)
 
 
-def make_icon(path):
-    from PIL import Image, ImageDraw, ImageFont
-    icon = Image.new('RGB', (256, 256), '#437353')
-    ImageDraw.Draw(icon).text((128, 128), 'TC', 'white', ImageFont.truetype('arialbd.ttf', 140), anchor='mm')
-    icon.save(path, sizes=[(n, n) for n in (16, 32, 48, 256)])
-
-
 def build():
     shutil.rmtree(BUILD, ignore_errors=True)
     os.makedirs(BUILD)
-    icon = os.path.join(BUILD, 'icon.ico')
-    make_icon(icon)
     subprocess.run([
         sys.executable, '-m', 'PyInstaller', os.path.join(ROOT, 'app', 'main.py'),
-        '--name', NAME, '--onedir', '--windowed', '--noconfirm', '--log-level', 'WARN', '--icon', icon,
+        '--name', NAME, '--onedir', '--windowed', '--noconfirm', '--log-level', 'WARN',
+        '--icon', os.path.join(ROOT, 'app', 'icon.ico'), '--add-data', os.path.join(ROOT, 'app', 'icon.ico') + ';app',
         '--paths', ROOT, '--collect-data', 'customtkinter', '--collect-data', 'barcode',
         '--exclude-module', 'numpy', '--exclude-module', 'cv2',
         '--distpath', os.path.join(BUILD, 'dist'), '--workpath', os.path.join(BUILD, 'work'), '--specpath', BUILD,

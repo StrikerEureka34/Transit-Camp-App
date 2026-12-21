@@ -9,7 +9,7 @@ import tkinter
 from datetime import date, datetime, timedelta
 
 import customtkinter as ctk
-from PIL import ImageGrab, ImageTk
+from PIL import Image, ImageGrab, ImageTk
 
 from app import config
 from app.config import APP_NAME, COLORS, FONT_FAMILY, MIN_HEIGHT, MIN_WIDTH, WINDOW_HEIGHT, WINDOW_WIDTH
@@ -37,6 +37,11 @@ class AppWindow(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title(APP_NAME)
+        # Every size, for this window and all pop-ups. iconbitmap() is blurry with Windows zoom
+        icon = Image.open(config.ICON_FILE)
+        self._icons = [ImageTk.PhotoImage(icon.resize((n, n), Image.LANCZOS)) for n in (64, 48, 40, 32, 24, 20, 16)]
+        self.iconphoto(True, *self._icons)
+        self._iconbitmap_method_called = True       # or CustomTkinter puts its own icon here
         self.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}")
         self.minsize(MIN_WIDTH, MIN_HEIGHT)
         self.configure(fg_color=COLORS['page'])
