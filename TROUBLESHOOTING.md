@@ -40,7 +40,7 @@ The app uses the laptop's clock. On an old laptop the small battery inside can b
 
 1. Open Notepad and scan a printed label. The scanner should type something like `TC-202612-00001`.
 2. If nothing appears, try another port and another cable.
-3. If it works in Notepad but not in the app, click the scan box on **In camp** first.
+3. If it works in Notepad but not in the app, click **Scan** at the top first.
 
 Laser scanners read the striped barcode on paper. They do not read the square QR code or a screen.
 

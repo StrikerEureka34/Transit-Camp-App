@@ -27,7 +27,7 @@ for _d in [DATA_DIR, BACKUP_DIR, QR_DIR]:
 
 # ── Application Metadata ─────────────────────────────────────────────────────
 APP_NAME = "Military Transit Camp Management System"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 WINDOW_WIDTH = 1366
 WINDOW_HEIGHT = 768
 MIN_WIDTH = 1024

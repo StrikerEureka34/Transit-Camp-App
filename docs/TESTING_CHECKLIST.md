@@ -14,7 +14,8 @@ Things to try by hand on the camp laptop. The automatic tests cover the rest:
 
 - [ ] Register someone, print the label on **paper**
 - [ ] Scan the striped barcode: their page opens without a key press
-- [ ] Mark them left, scan again: the arrival form opens
+- [ ] Mark them left, scan again: Register opens filled in from their record
+- [ ] Click **Scan** at the top on another screen and scan someone in camp: their page opens, with a note at the bottom saying why
 - [ ] The label shows only the codes and the ID, no name
 
 ## 3. Arrivals and departures
@@ -28,6 +29,7 @@ Things to try by hand on the camp laptop. The automatic tests cover the rest:
 ## 4. Lists
 
 - [ ] Every heading on In camp and Search sorts both ways
+- [ ] **Show**: Down and Up ticked shows both; Down and Overdue shows only overdue Down people
 - [ ] **Show** filters, and the count next to it is right
 - [ ] With more than 50 people, **Next page** reaches everyone
 - [ ] **Print this list** matches the screen

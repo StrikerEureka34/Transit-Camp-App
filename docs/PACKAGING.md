@@ -11,7 +11,7 @@ venv\Scripts\python -m pip install pyinstaller
 venv\Scripts\python build_zip.py
 ```
 
-The first line is needed once, with internet. The second takes about a minute and makes `TransitCamp_v1.4.0.zip`, about 25 MB.
+The first line is needed once, with internet. The second takes about a minute and makes `TransitCamp_v1.5.0.zip`, about 25 MB.
 
 `build_zip.py` runs the finished program once before it makes the ZIP. It registers someone, makes a label, a report, an export and a backup, and opens every screen. If anything fails, it says why and makes no ZIP. It also stops if records or a key would end up in the ZIP.
 

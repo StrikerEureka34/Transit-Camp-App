@@ -22,7 +22,7 @@ This app does that job instead of the paper register. It runs on one Windows lap
 
 You need a laptop with Windows 10 or 11 (64-bit). There is nothing to install.
 
-1. Copy `TransitCamp_v1.4.0.zip` to the laptop. Right-click it and choose **Extract All**.
+1. Copy `TransitCamp_v1.5.0.zip` to the laptop. Right-click it and choose **Extract All**.
 2. Move the **Transit Camp** folder to the Desktop or Documents.
 3. Open it and double-click **Transit Camp**, the green icon with a tent.
 4. Choose a password. Your username is `admin`.
@@ -33,7 +33,7 @@ The ZIP is not on this page. Ask whoever gave you the app, or [make it yourself]
 
 ## What it does
 
-**When someone arrives**, scan their label or type their Army No. If they have been here before, the app already knows them. The date, the time and a free bed for their rank are filled in, and you can change any of them.
+**When someone arrives**, click **Scan** and scan their label, or type their Army No. If they have been here before, Register opens filled in from their record. The date, the time and a free bed for their rank are filled in, and you can change any of them.
 
 ![Registering a new soldier](docs/guide/register.png)
 
@@ -41,7 +41,7 @@ The ZIP is not on this page. Ask whoever gave you the app, or [make it yourself]
 
 **For the Army software**, **To enter** lists each arrival and departure not typed into it yet, Down and Up apart. Click **Copy**, paste the Army No there, type the rest, then click **Entered**.
 
-**During the day**, the first screen shows who is due to leave and who is overdue. You can sort the list, filter it and print it.
+**During the day**, the first screen shows who is due to leave, who is overdue and who is booked to come. You can sort the list, filter it with tick boxes and print it.
 
 **At the end of the day**, print the daily report. The overview is one page of numbers. The detailed one also has every name.
 
