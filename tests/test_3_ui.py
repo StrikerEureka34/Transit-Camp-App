@@ -120,12 +120,12 @@ class RecordScreens(UITest):
         self.fill(form.details, army_no='1234567a', name='Man A')
         form.save()
         self.pump()
-        dialog, = self.popups(ConfirmDialog)
-        self.assertIn('Man A', ' '.join(self.texts(dialog)))
-        self.click(dialog, 'Yes')
-        self.assertEqual(self.app._current_frame, 'arrival')
-        self.assertEqual(self.app.frames['arrival'].soldier['system_id'], self.a)
-        self.assertEqual(len(self.svc.get_all()), 2)
+        self.assertIn('already on record', form.problem.cget('text'))
+        self.click(form.found, 'Fill in')
+        form.save()
+        self.pump(0.4)
+        self.assertEqual((len(self.svc.get_all()), len(self.visits(1))), (2, 2))
+        self.assertEqual(self.app._current_frame, 'home')
 
     def test_save_error_is_shown_and_the_form_is_kept(self):
         form = self.frame('register')

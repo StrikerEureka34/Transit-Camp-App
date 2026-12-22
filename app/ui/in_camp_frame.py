@@ -8,8 +8,9 @@ import customtkinter as ctk
 from app.config import COLORS, DIRECTIONS, RANKS
 from app.services.report_service import in_camp_pages
 from app.services.soldier_service import SoldierService, bed_key, building_of, rank_group
+from app.ui.coming_frame import coming_summary
 from app.ui.components.styled_widgets import (
-    Table, make_button, make_entry, make_label, make_option_menu, make_title)
+    Table, make_button, make_entry, make_label, make_link, make_option_menu, make_title)
 from app.ui.report_frame import open_pdf
 from app.utils.helpers import parse_date, short_date
 
@@ -74,6 +75,8 @@ class InCampFrame(ctk.CTkFrame):
         self.summary.pack(anchor='w')
         self.free = make_label(left, "", color=COLORS['quiet'], wraplength=440)
         self.free.pack(anchor='w')
+        self.coming = make_link(left, "", lambda: self.ctrl.show_frame('coming'))
+        self.coming.pack(anchor='w', pady=(2, 0))
 
         right = ctk.CTkFrame(top, fg_color='transparent')
         right.pack(side='right', anchor='n')
@@ -130,6 +133,7 @@ class InCampFrame(ctk.CTkFrame):
         self.summary.configure(text=summary(visits))
         beds = svc.beds(visits=visits)
         self.free.configure(text=free_beds(beds))
+        self.coming.configure(text=coming_summary(svc.bookings()))
         filters = camp_filters(beds['buildings'])
         self.show_menu.menu.configure(values=list(filters))
         if self.showing.get() not in filters:       # that building was removed

@@ -53,6 +53,7 @@ class InCamp(CampTest):
         new = {'soldier_id': v['soldier_id'], 'reporting_date': day(), 'reporting_time': '0800'}
         self.assertFalse(self.svc.add_visit(new)[0])
         self.svc.mark_left(v['id'])
+        new['reporting_time'] = self.svc.db.get_visit(v['id'])['despatch_time']     # back as soon as they left
         self.assertTrue(self.svc.add_visit(new)[0])
         self.assertFalse(self.svc.undo_left(v['id'])[0])
         self.assertEqual(len(self.svc.in_camp()), 1)

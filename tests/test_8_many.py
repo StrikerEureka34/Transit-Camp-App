@@ -260,7 +260,7 @@ class SortAndFilter(UITest):
     def test_every_column_sorts_both_ways_and_back(self):
         usual = self.shown(self.home)
         for title, up, down in (
-                ('Bed', 'Chand Farid Asha Bala Ekta Dev', 'Ekta Bala Asha Chand Farid Dev'),        # no bed: always last
+                ('Bed', 'Farid Chand Asha Bala Ekta Dev', 'Ekta Bala Asha Farid Chand Dev'),        # no bed: always last; a shared bed: who came first
                 ('Rank', 'Bala Chand Farid Dev Asha Ekta', 'Asha Ekta Dev Farid Chand Bala'),       # senior first
                 ('Name', 'Asha Bala Chand Dev Ekta Farid', 'Farid Ekta Dev Chand Bala Asha'),
                 ('Arrived', 'Bala Asha Farid Ekta Dev Chand', 'Chand Dev Farid Ekta Asha Bala'),    # by date, not by text

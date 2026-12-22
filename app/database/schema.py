@@ -57,6 +57,22 @@ CREATE TABLE IF NOT EXISTS visits (
     FOREIGN KEY (created_by) REFERENCES users(id)
 );
 
+-- ── Bookings: visits that are coming. Not a visit until they arrive ─────────
+CREATE TABLE IF NOT EXISTS bookings (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    soldier_id        INTEGER NOT NULL,
+    reporting_date    TEXT    NOT NULL,
+    expected_date     TEXT,
+    direction         TEXT,
+    came_by           TEXT,
+    move_type         TEXT,
+    remark            TEXT,
+    created_at        TEXT    NOT NULL,
+    created_by        INTEGER,
+    FOREIGN KEY (soldier_id) REFERENCES soldiers(id),
+    FOREIGN KEY (created_by) REFERENCES users(id)
+);
+
 -- ── Audit Log ────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS audit_log (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,

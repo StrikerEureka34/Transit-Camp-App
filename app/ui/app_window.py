@@ -19,6 +19,7 @@ from app.services.soldier_service import SoldierService
 from app.ui.admin_frame import AdminFrame
 from app.ui.arrival_frame import ArrivalFrame
 from app.ui.backup_frame import BackupFrame
+from app.ui.coming_frame import ComingFrame
 from app.ui.components.forms import EditVisit
 from app.ui.components.styled_widgets import MessageBox, make_button, make_label
 from app.ui.in_camp_frame import InCampFrame
@@ -228,6 +229,7 @@ class AppWindow(ctk.CTk):
             self.frames[name] = frame(self._content, self)
         self.frames['arrival'] = ArrivalFrame(self._content, self)
         self.frames['detail'] = SoldierDetailFrame(self._content, self)
+        self.frames['coming'] = ComingFrame(self._content, self)
 
     @classmethod
     def _bar_button(cls, bar, text, command):

@@ -27,6 +27,10 @@ class DatabaseManager:
     VISIT_COLUMNS = ('reporting_date', 'reporting_time', 'despatch_date', 'despatch_time', 'stay_duration',
                      'mode_of_dispatch', 'bed_no', 'remark', 'expected_date', 'direction', 'move_type',
                      'came_by', 'entered_arrival', 'entered_departure')
+    BOOKING_COLUMNS = ('reporting_date', 'expected_date', 'direction', 'came_by', 'move_type', 'remark')
+    # Sorts visits by when they arrived. Dates are stored as DD-MM-YYYY, which does not sort as text
+    DAY = "substr(reporting_date, 7, 4) || substr(reporting_date, 4, 2) || substr(reporting_date, 1, 2)"
+    ARRIVED = DAY + " || reporting_time"
 
     @classmethod
     def get_instance(cls):
@@ -269,7 +273,7 @@ class DatabaseManager:
 
     def get_visits_for_soldier(self, soldier_id: int) -> list[dict]:
         rows = self._get_conn().execute(
-            "SELECT * FROM visits WHERE soldier_id=? ORDER BY id DESC", (soldier_id,)
+            f"SELECT * FROM visits WHERE soldier_id=? ORDER BY {self.ARRIVED} DESC, id DESC", (soldier_id,)
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -281,8 +285,8 @@ class DatabaseManager:
         """Visits joined to their soldier, oldest first. Only the kept ones are decrypted."""
         # ponytail: reads every visit; store ISO dates and filter in SQL past ~100,000 visits
         rows = self._get_conn().execute(
-            """SELECT v.*, s.system_id, s.army_no, s.rank, s.name, s.fmn, s.unit, s.check_note
-               FROM visits v JOIN soldiers s ON s.id = v.soldier_id ORDER BY v.id""")
+            f"""SELECT v.*, s.system_id, s.army_no, s.rank, s.name, s.fmn, s.unit, s.check_note
+               FROM visits v JOIN soldiers s ON s.id = v.soldier_id ORDER BY {self.ARRIVED}, v.id""")
         return [self._decrypt_row(r) for r in rows if keep(r)]
 
     def update_visit(self, visit_id: int, data: dict):
@@ -306,13 +310,51 @@ class DatabaseManager:
 
     def delete_soldier(self, soldier_id: int):
         with self._lock, self._get_conn() as conn:
+            conn.execute("DELETE FROM bookings WHERE soldier_id=?", (soldier_id,))
             conn.execute("DELETE FROM soldiers WHERE id=?", (soldier_id,))
 
     def get_last_visits(self) -> list[dict]:
-        """The newest visit of every soldier."""
+        """The latest visit of every soldier, by when they arrived."""
         rows = self._get_conn().execute(
-            "SELECT * FROM visits WHERE id IN (SELECT MAX(id) FROM visits GROUP BY soldier_id)")
+            f"""SELECT * FROM visits v WHERE id = (SELECT id FROM visits WHERE soldier_id = v.soldier_id
+                                                  ORDER BY {self.ARRIVED} DESC, id DESC LIMIT 1)""")
         return [dict(r) for r in rows]
+
+    # ══════════════════════════════════════════════════════════════════════
+    #  BOOKINGS
+    # ══════════════════════════════════════════════════════════════════════
+
+    def create_booking(self, data: dict) -> int:
+        cols = self.BOOKING_COLUMNS
+        with self._lock, self._get_conn() as conn:
+            return conn.execute(
+                f"""INSERT INTO bookings (soldier_id, {', '.join(cols)}, created_at, created_by)
+                    VALUES ({', '.join('?' * (len(cols) + 3))})""",
+                (data['soldier_id'], *(data.get(c) or '' for c in cols), get_timestamp(), data.get('created_by')),
+            ).lastrowid
+
+    def get_booking(self, booking_id: int) -> dict | None:
+        row = self._get_conn().execute("SELECT * FROM bookings WHERE id=?", (booking_id,)).fetchone()
+        return dict(row) if row else None
+
+    def update_booking(self, booking_id: int, data: dict):
+        cols = [c for c in self.BOOKING_COLUMNS if c in data]
+        with self._lock, self._get_conn() as conn:
+            conn.execute(f"UPDATE bookings SET {', '.join(f'{c}=?' for c in cols)} WHERE id=?",
+                         (*(data[c] for c in cols), booking_id))
+
+    def delete_booking(self, booking_id: int):
+        with self._lock, self._get_conn() as conn:
+            conn.execute("DELETE FROM bookings WHERE id=?", (booking_id,))
+
+    def bookings_with_soldiers(self, soldier_id: int | None = None) -> list[dict]:
+        """Bookings joined to their soldier, soonest first."""
+        rows = self._get_conn().execute(
+            f"""SELECT b.*, s.system_id, s.army_no, s.rank, s.name, s.fmn, s.unit, s.check_note
+                FROM bookings b JOIN soldiers s ON s.id = b.soldier_id
+                WHERE ? IS NULL OR b.soldier_id = ? ORDER BY {self.DAY}, b.id""",
+            (soldier_id, soldier_id))
+        return [self._decrypt_row(r) for r in rows]
 
     # ══════════════════════════════════════════════════════════════════════
     #  SETTINGS

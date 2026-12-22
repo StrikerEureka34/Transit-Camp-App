@@ -1,12 +1,13 @@
 """
-One soldier: the visit happening now, their details and their earlier visits.
+One soldier: the visit happening now, their details, visits booked and earlier visits.
 """
 import customtkinter as ctk
 
 from app.config import COLORS
 from app.services.qr_service import QRService
 from app.services.soldier_service import SoldierService, is_open, unit_and_fmn
-from app.ui.components.forms import EditDetails, EditVisit
+from app.ui.coming_frame import booking_line
+from app.ui.components.forms import AddPastVisit, BookVisit, EditDetails, EditVisit
 from app.ui.components.qr_print_dialog import QRPrintDialog
 from app.ui.components.styled_widgets import MessageBox, Table, make_button, make_label, make_link, make_title
 from app.ui.in_camp_frame import expected_cell
@@ -101,7 +102,18 @@ class SoldierDetailFrame(ctk.CTkFrame):
     def _earlier(self, parent, visits):
         box = ctk.CTkFrame(parent, fg_color='transparent')
         box.pack(side='left', fill='both', expand=True)
-        make_label(box, "Earlier visits", size=20, heading=True).pack(anchor='w', pady=(0, 6))
+        head = ctk.CTkFrame(box, fg_color='transparent')
+        head.pack(fill='x', pady=(0, 6))
+        make_label(head, "Earlier visits", size=20, heading=True).pack(side='left')
+        make_button(head, "Book a visit", lambda: BookVisit(self.ctrl, self.soldier, self.refresh),
+                    width=120).pack(side='right')
+        make_button(head, "Add past visit", lambda: AddPastVisit(self.ctrl, self.soldier, self.refresh),
+                    width=120).pack(side='right', padx=8)
+        for b in SoldierService().bookings(self.soldier['id']):
+            line = ctk.CTkFrame(box, fg_color='transparent')
+            line.pack(anchor='w', pady=(0, 6))
+            make_label(line, booking_line(b), size=16, bold=True).pack(side='left')
+            make_link(line, "Edit", lambda b=b: BookVisit(self.ctrl, self.soldier, self.refresh, b)).pack(side='left', padx=(10, 0))
         self.table = Table(box, [("Arrived", 13), ("Left", 13), ("Days", 6), ("Bed", 15), ("Travelled by", 13)],
                            buttons_width=100, empty="No earlier visits.")
         self.table.pack(fill='both', expand=True)

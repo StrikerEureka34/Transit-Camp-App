@@ -66,6 +66,17 @@ def is_open(visit) -> bool:
     return not visit['despatch_date']
 
 
+def span(visit) -> tuple[datetime, datetime] | None:
+    """(arrived, left) of a visit; someone still in camp has not left yet. None if unreadable."""
+    try:
+        arrived = datetime.strptime(f"{visit['reporting_date']} {visit['reporting_time']}", '%d-%m-%Y %H:%M')
+        left = (datetime.strptime(f"{visit['despatch_date']} {visit['despatch_time']}", '%d-%m-%Y %H:%M')
+                if visit['despatch_date'] else datetime.max)
+    except (ValueError, TypeError):
+        return None
+    return arrived, left
+
+
 class SoldierService:
     """Orchestrates soldier CRUD, visit recording, and QR generation."""
 
@@ -127,6 +138,16 @@ class SoldierService:
         for v in self.db.get_visits_for_soldier(soldier_id):
             if is_open(v) and v['id'] != visit_id:
                 return f"They are already in camp, since {v['reporting_date']}. Mark that visit as left first."
+        return ''
+
+    def _overlap(self, soldier_id: int, visit: dict, visit_id: int | None = None) -> str:
+        """Which other visit of theirs this one overlaps, as a problem, or ''."""
+        mine = span(visit)
+        for v in self.db.get_visits_for_soldier(soldier_id):
+            other = span(v) if v['id'] != visit_id else None
+            if mine and other and mine[0] < other[1] and other[0] < mine[1]:
+                until = f" to {short_date(v['despatch_date'])}" if v['despatch_date'] else ", still in camp"
+                return f"This overlaps their visit of {short_date(v['reporting_date'])}{until}. Please check the dates."
         return ''
 
     def bed_holder(self, bed: str, skip_visit: int | None = None) -> dict | None:
@@ -217,14 +238,19 @@ class SoldierService:
         return True, "Details updated."
 
     def add_visit(self, data: dict, user_id: int | None = None,
-                  username: str = '') -> tuple[bool, str]:
+                  username: str = '', booking_id: int | None = None) -> tuple[bool, str]:
+        """A new visit. booking_id: the booking they came on, which this replaces."""
         problem, visit = self._clean_visit(data)
         if not problem and is_open(visit):
             problem = self._other_open_visit(data['soldier_id']) or self._bed_problem(visit)
+        problem = problem or self._overlap(data['soldier_id'], visit)
         if problem:
             return False, problem
         self.db.create_visit({**visit, 'created_by': user_id})
-        self._remember(visit)
+        if booking_id:
+            self.db.delete_booking(booking_id)
+        if is_open(visit):          # an arrival now, not a past visit
+            self._remember(visit)
         self.db.add_audit_log(user_id, username, 'ADD_VISIT',
                               f"Added visit for soldier_id={data.get('soldier_id')}")
         return True, "Visit recorded successfully."
@@ -232,12 +258,13 @@ class SoldierService:
     def update_visit(self, visit_id: int, data: dict,
                      user_id: int | None = None, username: str = '') -> tuple[bool, str]:
         problem, visit = self._clean_visit(data)
+        old = self.db.get_visit(visit_id)
         if not problem and is_open(visit):
-            problem = (self._other_open_visit(self.db.get_visit(visit_id)['soldier_id'], visit_id)
-                       or self._bed_problem(visit, visit_id))
+            problem = self._other_open_visit(old['soldier_id'], visit_id) or self._bed_problem(visit, visit_id)
+        moved = any((visit.get(k) or '') != (old[k] or '') for k in ('reporting_date', 'reporting_time', 'despatch_date', 'despatch_time'))
+        problem = problem or moved and self._overlap(old['soldier_id'], visit, visit_id)
         if problem:
             return False, problem
-        old = self.db.get_visit(visit_id)
         visit = {k: v for k, v in visit.items() if not k.startswith('entered_')}
         changed = {k for k in visit if k in old and (visit[k] or '') != (old[k] or '')}
         for part, boxes in (('entered_arrival', ARRIVAL_PART), ('entered_departure', DEPARTURE_PART)):
@@ -247,6 +274,82 @@ class SoldierService:
         self.db.add_audit_log(user_id, username, 'UPDATE_VISIT',
                               f"Updated visit_id={visit_id}")
         return True, "Visit updated."
+
+    def arrive_again(self, soldier_id: int, data: dict, user_id: int | None = None, username: str = '',
+                     booking_id: int | None = None) -> tuple[bool, str]:
+        """Register, for someone already on record: a new visit, and their details as typed now."""
+        problem = self._master_problem(data)
+        if problem:
+            return False, problem
+        ok, msg = self.add_visit({**data, 'soldier_id': soldier_id}, user_id, username, booking_id)
+        if ok:
+            current = self.db.get_soldier_by_id(soldier_id)
+            details = {k: data.get(k) or '' for k in ('army_no', 'rank', 'name', 'unit', 'fmn', 'mobile_no', 'identity_card_no')}
+            if any(details[k] != (current[k] or '') for k in details):
+                self.update_soldier(soldier_id, details, user_id, username)
+        return ok, msg
+
+    # ── Bookings: visits that are coming ──────────────────────────────────
+    # Not a visit until they arrive, so not in camp, on a bed, to enter or in a report.
+
+    @staticmethod
+    def _clean_booking(data: dict, kept_day: str = '') -> tuple[str, dict]:
+        """Returns (problem, booking) with tidy dates. kept_day: the day already booked, which may have passed."""
+        day, leave = normalise_date(data.get('reporting_date')), normalise_date(data.get('expected_date'))
+        for name, value in (("Coming on", day), ("Expected to leave", leave)):
+            ok, msg = validate_date(value)
+            if not ok and (value or name == "Coming on"):
+                return f"{name}: {msg}.", {}
+        if day != kept_day and parse_date(day) < date.today():
+            return "Coming on is in the past. For a visit that has happened, use Add past visit.", {}
+        if leave and parse_date(leave) < parse_date(day):
+            return "Expected to leave is before the day they come.", {}
+        return '', {**{k: data.get(k) or '' for k in ('direction', 'came_by', 'move_type', 'remark')},
+                    'reporting_date': day, 'expected_date': leave}
+
+    def _booking_problem(self, soldier_id: int, data: dict, old: dict | None = None) -> tuple[str, dict]:
+        booking_id = old and old['id']
+        problem, booking = self._clean_booking(data, old['reporting_date'] if old else '')
+        if not problem and any(b['reporting_date'] == booking['reporting_date'] and b['id'] != booking_id
+                               for b in self.db.bookings_with_soldiers(soldier_id)):
+            problem = f"Already booked for {booking['reporting_date']}."
+        return problem, booking
+
+    def book(self, data: dict, user_id: int | None = None, username: str = '') -> tuple[bool, str]:
+        problem, booking = self._booking_problem(data['soldier_id'], data)
+        if problem:
+            return False, problem
+        self.db.create_booking({**booking, 'soldier_id': data['soldier_id'], 'created_by': user_id})
+        system_id = self.db.get_soldier_by_id(data['soldier_id'])['system_id']
+        self.db.add_audit_log(user_id, username, 'BOOK', f"{system_id}, {booking['reporting_date']}")
+        return True, f"Booked for {booking['reporting_date']}."
+
+    def update_booking(self, booking_id: int, data: dict, user_id: int | None = None,
+                       username: str = '') -> tuple[bool, str]:
+        old = self.db.get_booking(booking_id)
+        if not old:
+            return False, "This booking is gone: they arrived, or it was deleted."
+        problem, booking = self._booking_problem(old['soldier_id'], data, old)
+        if problem:
+            return False, problem
+        self.db.update_booking(booking_id, booking)
+        self.db.add_audit_log(user_id, username, 'UPDATE_BOOKING', f"booking_id={booking_id}")
+        return True, "Booking updated."
+
+    def delete_booking(self, booking_id: int, user_id: int | None = None, username: str = ''):
+        self.db.delete_booking(booking_id)
+        self.db.add_audit_log(user_id, username, 'DELETE_BOOKING', f"booking_id={booking_id}")
+
+    def bookings(self, soldier_id: int | None = None) -> list[dict]:
+        """Soonest first. 'late' is days since the booked day: above 0 means they have not come."""
+        return [{**b, 'late': days_between(b['reporting_date'])} for b in self.db.bookings_with_soldiers(soldier_id)]
+
+    def next_booking(self, soldier_id: int) -> dict | None:
+        """The booking someone arriving now most likely came on: the one nearest today, within a week.
+        A later one is another visit, and stays booked."""
+        # ponytail: a week either way; make it a setting if camps need another window
+        near = [b for b in self.bookings(soldier_id) if abs(b['late']) <= 7]
+        return min(near, key=lambda b: (abs(b['late']), b['late'] < 0), default=None)
 
     # ── In camp ───────────────────────────────────────────────────────────
 
@@ -294,7 +397,8 @@ class SoldierService:
 
     def undo_left(self, visit_id: int, user_id: int | None = None, username: str = '') -> tuple[bool, str]:
         v = self.db.get_visit(visit_id)
-        problem = self._other_open_visit(v['soldier_id'], visit_id)
+        problem = (self._other_open_visit(v['soldier_id'], visit_id)
+                   or self._overlap(v['soldier_id'], {**v, 'despatch_date': '', 'despatch_time': ''}, visit_id))
         if problem:
             return False, problem
         lost = self._bed_problem({**v, 'despatch_date': ''}, visit_id)      # given to someone meanwhile

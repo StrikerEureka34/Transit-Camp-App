@@ -35,7 +35,48 @@ def bed_note(beds: dict, building: str, bed: str, rank: str) -> tuple[str, str]:
     return f"{len(b['free'])} of {b['beds']} free here.", COLORS['quiet']
 
 
-class VisitFields(ctk.CTkFrame):
+class _Choices(ctk.CTkFrame):
+    """Down or Up, how they came and the type of move, with the choices of that paper register."""
+    mode_menu = None
+
+    def _choices(self, row):
+        """Which register, and what the Army software asks first."""
+        self.direction, self.came_by, self.move_type = ctk.StringVar(), ctk.StringVar(), ctk.StringVar()
+        add_field(row, "Register", lambda p: make_switch(p, DIRECTIONS, self.direction))
+        self.came_by_menu = add_field(row, "Came by", lambda p: make_option_menu(p, [], self.came_by, 170))
+        add_field(row, "Type of move", lambda p: make_option_menu(p, ['', *MOVE_TYPES], self.move_type, 170))
+
+    def _follow_register(self):
+        self.direction.trace_add('write', self._offer)
+        self._offer()
+
+    def _offer(self, *_):
+        """The choices of the Down or the Up paper register. What is already in a box stays."""
+        d = self.direction.get()
+        self.came_by_menu.menu.configure(values=['', *CAME_BY.get(d, DISPATCH_MODES)])
+        if self.mode_menu:
+            self.mode_menu.menu.configure(values=['', *LEFT_BY.get(d, DISPATCH_MODES)])
+        self.boxes['remark'].configure(values=REMARKS.get(d, []))
+
+    def _set(self, key, text):
+        box = self.boxes[key]
+        if isinstance(box, (DateBox, ctk.CTkComboBox)):
+            box.set(text)
+        else:
+            box.delete(0, 'end')
+            box.insert(0, text)
+
+    def start(self, values: dict):
+        """Down or Up, how they came and the type of move, and any plans from a booking.
+        See SoldierService.starting_values and next_booking."""
+        for name in ('direction', 'came_by', 'move_type'):
+            getattr(self, name).set(values.get(name) or '')
+        for key in ('expected_date', 'remark'):
+            if key in values:
+                self._set(key, values[key] or '')
+
+
+class VisitFields(_Choices):
     """Arrival, bed and plans, with the usual answers filled in. For an existing visit,
     also when and how they left."""
 
@@ -46,11 +87,7 @@ class VisitFields(ctk.CTkFrame):
         top, *rows = [ctk.CTkFrame(self, fg_color='transparent') for _ in range(4 if visit else 3)]
         for row in (top, *rows):
             row.pack(anchor='w', pady=(0, 12))
-        # Which register, and what the Army software asks first
-        self.direction, self.came_by, self.move_type = ctk.StringVar(), ctk.StringVar(), ctk.StringVar()
-        add_field(top, "Register", lambda p: make_switch(p, DIRECTIONS, self.direction))
-        self.came_by_menu = add_field(top, "Came by", lambda p: make_option_menu(p, [], self.came_by, 170))
-        add_field(top, "Type of move", lambda p: make_option_menu(p, ['', *MOVE_TYPES], self.move_type, 170))
+        self._choices(top)
         b = self.boxes = {}
         b['reporting_date'] = add_field(rows[0], "Arrived on", DateBox)
         b['reporting_time'] = add_field(rows[0], "Time", lambda p: make_entry(p, 110), "0800 or 08:00")
@@ -61,24 +98,15 @@ class VisitFields(ctk.CTkFrame):
         b['expected_date'] = add_field(rows[1], "Expected to leave", DateBox)
         b['remark'] = add_field(rows[1], "Remark", lambda p: make_combo(p, 420, lambda: None))
         if visit:
-            b['despatch_date'] = add_field(rows[2], "Left on", DateBox, "Blank if still in camp")
+            b['despatch_date'] = add_field(rows[2], "Left on", DateBox, "Blank if still in camp" if visit.get('id') else "")
             b['despatch_time'] = add_field(rows[2], "Time", lambda p: make_entry(p, 110))
             self.mode = ctk.StringVar(value=visit.get('mode_of_dispatch') or '')
             self.mode_menu = add_field(rows[2], "Travelled by", lambda p: make_option_menu(p, [], self.mode, 170))
         if on_enter:
             for box in (*b.values(), self.bed):
                 getattr(box, 'entry', box).bind('<Return>', lambda e: on_enter())
-        self.direction.trace_add('write', self._offer)
-        self._offer()
+        self._follow_register()
         self.reset()
-
-    def _offer(self, *_):
-        """The choices of the Down or the Up paper register. What is already in a box stays."""
-        d = self.direction.get()
-        self.came_by_menu.menu.configure(values=['', *CAME_BY.get(d, DISPATCH_MODES)])
-        if self.visit:
-            self.mode_menu.menu.configure(values=['', *LEFT_BY.get(d, DISPATCH_MODES)])
-        self.boxes['remark'].configure(values=REMARKS.get(d, []))
 
     def _follow_clock(self):
         """A new arrival is now, until someone types another date or time."""
@@ -97,14 +125,6 @@ class VisitFields(ctk.CTkFrame):
             self.after_cancel(self._clock_job)
         super().destroy()
 
-    def _set(self, key, text):
-        box = self.boxes[key]
-        if isinstance(box, (DateBox, ctk.CTkComboBox)):
-            box.set(text)
-        else:
-            box.delete(0, 'end')
-            box.insert(0, text)
-
     def reset(self):
         """Back to the saved visit, or to a new arrival right now in the first free bed."""
         self._clock = {'reporting_date': get_date_str(), 'reporting_time': get_time_str()}
@@ -121,11 +141,6 @@ class VisitFields(ctk.CTkFrame):
             self.set_bed(old['bed_no'] or '')
         else:
             self._follow_clock()
-
-    def start(self, values: dict):
-        """Down or Up, how they came and the type of move. See SoldierService.starting_values."""
-        for name in ('direction', 'came_by', 'move_type'):
-            getattr(self, name).set(values.get(name) or '')
 
     def set_rank(self, rank: str):
         self.rank = rank
@@ -189,6 +204,32 @@ class VisitFields(ctk.CTkFrame):
                 data['reporting_time'] = data['reporting_time'] or now
         return {**data, 'bed_no': bed, 'direction': self.direction.get(),
                 'came_by': self.came_by.get(), 'move_type': self.move_type.get()}
+
+
+class BookingFields(_Choices):
+    """A visit that is coming. No bed: one is picked when they arrive."""
+
+    def __init__(self, parent, booking: dict, on_enter=None):
+        super().__init__(parent, fg_color='transparent')
+        top, row = [ctk.CTkFrame(self, fg_color='transparent') for _ in range(2)]
+        for frame in (top, row):
+            frame.pack(anchor='w', pady=(0, 12))
+        self._choices(top)
+        b = self.boxes = {}
+        b['reporting_date'] = add_field(row, "Coming on", DateBox)
+        b['expected_date'] = add_field(row, "Expected to leave", DateBox)
+        b['remark'] = add_field(row, "Remark", lambda p: make_combo(p, 300, lambda: None))
+        if on_enter:
+            for box in b.values():
+                getattr(box, 'entry', box).bind('<Return>', lambda e: on_enter())
+        self._follow_register()
+        self.start(booking)
+        for key in b:
+            self._set(key, booking.get(key) or '')
+
+    def values(self) -> dict:
+        return {**{key: box.get().strip() for key, box in self.boxes.items()},
+                'direction': self.direction.get(), 'came_by': self.came_by.get(), 'move_type': self.move_type.get()}
 
 
 def bed_taken(ctrl, fields: 'VisitFields', save, visit_id: int | None = None) -> bool:
@@ -325,6 +366,51 @@ class EditVisit(_EditDialog):
                       "The visit goes from the lists and the reports."
                       + (" It is their only visit, so their record is removed too." if only else ""),
                       delete, yes="Delete", no="Keep it")
+
+
+class AddPastVisit(_EditDialog):
+    """A visit that happened but was never entered."""
+
+    def __init__(self, ctrl, soldier, on_saved):
+        self.soldier = soldier
+        super().__init__(ctrl, "Add past visit", f"{soldier['rank']} {soldier['name']}", on_saved)
+
+    def make_fields(self):
+        start = {**SoldierService().starting_values(self.soldier['id']), 'came_by': ''}
+        return VisitFields(self, {**start, 'soldier_id': self.soldier['id'], 'id': None, 'bed_no': ''},
+                           on_enter=self._save)
+
+    def save(self, values, *user):
+        if not values['despatch_date']:
+            return False, "Left on: please give the day they left."
+        return SoldierService().add_visit({**values, 'soldier_id': self.soldier['id']}, *user)
+
+
+class BookVisit(_EditDialog):
+    """A visit that is coming, or changes to one."""
+
+    def __init__(self, ctrl, soldier, on_saved, booking=None):
+        self.soldier, self.booking = soldier, booking
+        super().__init__(ctrl, "Edit booking" if booking else "Book a visit",
+                         f"{soldier['rank']} {soldier['name']}. The bed is picked when they arrive.", on_saved)
+        if booking:
+            make_button(self.buttons, "Delete booking", self._delete).pack(side='left', padx=(40, 0))
+            self._fit()
+
+    def make_fields(self):
+        start = self.booking or {**SoldierService().starting_values(self.soldier['id']), 'came_by': ''}
+        return BookingFields(self, start, on_enter=self._save)
+
+    def save(self, values, *user):
+        svc = SoldierService()
+        if self.booking:
+            return svc.update_booking(self.booking['id'], values, *user)
+        return svc.book({**values, 'soldier_id': self.soldier['id']}, *user)
+
+    def _delete(self):
+        SoldierService().delete_booking(self.booking['id'], self.ctrl.auth.user_id, self.ctrl.auth.username)
+        self.destroy()
+        self.on_saved()
 
 
 class EditDetails(_EditDialog):

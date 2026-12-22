@@ -5,7 +5,7 @@ import customtkinter as ctk
 
 from app.config import COLORS
 from app.services.soldier_service import SoldierService, unit_and_fmn
-from app.ui.components.forms import EditDetails, VisitFields, bed_taken
+from app.ui.components.forms import AddPastVisit, BookVisit, EditDetails, VisitFields, bed_taken
 from app.ui.components.styled_widgets import ScrollPage, make_button, make_label, make_link, make_title
 from app.utils.helpers import short_date
 
@@ -15,6 +15,7 @@ class ArrivalFrame(ctk.CTkFrame):
         super().__init__(parent, fg_color='transparent')
         self.ctrl = app_controller
         self.soldier: dict = {}
+        self.booking: dict | None = None
         make_link(self, "Back", self.ctrl.go_back).pack(anchor='w')
         self.title = make_title(self, "")
         self.title.pack(anchor='w', pady=(4, 0))
@@ -23,6 +24,8 @@ class ArrivalFrame(ctk.CTkFrame):
         self.about = make_label(line, "", color=COLORS['quiet'])
         self.about.pack(side='left', padx=(0, 10))
         make_link(line, "Edit details", self._edit).pack(side='left')
+        make_link(line, "Add past visit", lambda: AddPastVisit(self.ctrl, self.soldier, self._show_soldier)).pack(side='left')
+        make_link(line, "Book a visit", lambda: BookVisit(self.ctrl, self.soldier, self._show_soldier)).pack(side='left')
 
         page = ScrollPage(self)
         page.pack(fill='both', expand=True)
@@ -40,7 +43,9 @@ class ArrivalFrame(ctk.CTkFrame):
         self.soldier = soldier
         self.fields.rank = soldier['rank']
         self.fields.reset()
-        self.fields.start(SoldierService().starting_values(soldier['id']))
+        svc = SoldierService()
+        self.booking = svc.next_booking(soldier['id'])       # what they came on fills in the choices
+        self.fields.start(self.booking or svc.starting_values(soldier['id']))
         self.problem.configure(text="")
         self._show_soldier()
 
@@ -51,6 +56,8 @@ class ArrivalFrame(ctk.CTkFrame):
         visits = SoldierService().get_visits(s['id'])
         if visits:
             about.append(f"Last here {short_date(visits[0]['despatch_date'])}")
+        if self.booking:
+            about.append(f"Booked for {short_date(self.booking['reporting_date'])}")
         self.about.configure(text=".  ".join(filter(None, about)) + ".")
 
     def _edit(self):
@@ -65,8 +72,8 @@ class ArrivalFrame(ctk.CTkFrame):
             return
         s, values = self.soldier, self.fields.values()
         try:
-            ok, msg = SoldierService().add_visit({**values, 'soldier_id': s['id']},
-                                                 self.ctrl.auth.user_id, self.ctrl.auth.username)
+            ok, msg = SoldierService().add_visit({**values, 'soldier_id': s['id']}, self.ctrl.auth.user_id,
+                                                 self.ctrl.auth.username, self.booking and self.booking['id'])
         except Exception as e:
             ok, msg = False, f"Not saved. {e}"
         if not ok:

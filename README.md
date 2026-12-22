@@ -22,7 +22,7 @@ This app does that job instead of the paper register. It runs on one Windows lap
 
 You need a laptop with Windows 10 or 11 (64-bit). There is nothing to install.
 
-1. Copy `TransitCamp_v1.3.0.zip` to the laptop. Right-click it and choose **Extract All**.
+1. Copy `TransitCamp_v1.4.0.zip` to the laptop. Right-click it and choose **Extract All**.
 2. Move the **Transit Camp** folder to the Desktop or Documents.
 3. Open it and double-click **Transit Camp**, the green icon with a tent.
 4. Choose a password. Your username is `admin`.

@@ -71,7 +71,8 @@ class DeleteVisit(unittest.TestCase):
         self.svc.register_soldier(soldier())
         first = self.svc.open_visit(1)
         self.svc.mark_left(first['id'])
-        self.svc.add_visit({'soldier_id': 1, 'reporting_date': first['reporting_date'], 'reporting_time': '09:00'})
+        # A visit too many, such as someone registered twice by an older version
+        self.svc.db.create_visit({'soldier_id': 1, 'reporting_date': first['reporting_date'], 'reporting_time': '09:00'})
         self.assertFalse(self.svc.delete_visit(self.svc.open_visit(1)['id']))
         self.assertEqual([v['id'] for v in self.svc.get_visits(1)], [first['id']])
         self.assertEqual(self.svc.in_camp(), [])
