@@ -41,8 +41,8 @@ class ComingFrame(ctk.CTkFrame):
         make_title(self, "Coming").pack(anchor='w', pady=(4, 0))
         self.summary = make_label(self, "", color=COLORS['quiet'])
         self.summary.pack(anchor='w')
-        self.table = Table(self, [("Coming on", 16), ("Rank", 8), ("Name", 24), ("Unit", 14), ("Register", 9),
-                                  ("Came by", 10), ("Type of move", 12), ("Remark", 15)],
+        self.table = Table(self, [("Coming on", 23), ("Rank", 8), ("Name", 20), ("Unit", 12), ("Register", 9),
+                                  ("Came by", 10), ("Type of move", 12), ("Remark", 13)],
                            bold=2, buttons_width=100, empty="No visits booked.")
         self.table.pack(fill='both', expand=True, pady=(8, 0))
 

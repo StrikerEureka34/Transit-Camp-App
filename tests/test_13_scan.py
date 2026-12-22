@@ -219,3 +219,24 @@ class Smooth(UITest):
         self.app.go_back()
         self.app._switching = False
         self.assertEqual(self.app._current_frame, 'detail')
+
+    def test_the_coming_list_shows_every_word_in_the_smallest_window(self):
+        self.svc.mark_left(1)
+        self.svc.db.create_booking({'soldier_id': 1, 'reporting_date': day(-2), 'direction': 'Up', 'came_by': 'Charter',
+                                    'move_type': 'Leave', 'remark': 'Leave in'})        # missed: the longest cell
+        self.app.geometry('1024x700')
+        self.app.show_frame('coming')
+        self.pump(0.4)
+        texts = self.texts(self.app.frames['coming'].table)
+        self.assertTrue(any(t.startswith('Not arrived') for t in texts), texts)
+        self.assertEqual([t for t in texts if t.endswith('...')], [])
+
+    def test_the_tick_boxes_line_up_from_line_to_line(self):
+        menu = self.app.frames['home'].show_menu
+        menu.button.invoke()
+        self.pump()
+        columns = {}
+        for box in self.walk(menu.panel):
+            if isinstance(box, ctk.CTkCheckBox):
+                columns.setdefault(box.grid_info()['column'], set()).add(box.winfo_rootx())
+        self.assertTrue(all(len(xs) == 1 for xs in columns.values()), columns)

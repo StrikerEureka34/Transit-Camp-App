@@ -135,17 +135,19 @@ class TickMenu(ctk.CTkFrame):
         for w in self.panel.winfo_children():
             w.destroy()
         self.vars = {}
+        grid = ctk.CTkFrame(self.panel, fg_color='transparent')     # one grid, so the columns line up
+        grid.pack(fill='x', padx=12, pady=(10, 0))
+        row = 0
         for kind, choices in self.kinds.items():
-            line = ctk.CTkFrame(self.panel, fg_color='transparent')
-            line.pack(fill='x', padx=12, pady=(10, 0))
-            make_label(line, kind, size=13, bold=True, color=COLORS['quiet'], width=70).grid(row=0, column=0, sticky='nw', pady=4)
+            make_label(grid, kind, size=13, bold=True, color=COLORS['quiet'], width=70).grid(row=row, column=0, sticky='nw', pady=4)
             for n, choice in enumerate(choices):
                 self.vars[kind, choice] = var = tkinter.BooleanVar(value=(kind, choice) in keep)
                 ctk.CTkCheckBox(
-                    line, text=choice, variable=var, command=self._changed, font=self._font,
+                    grid, text=choice, variable=var, command=self._changed, font=self._font,
                     checkbox_width=22, checkbox_height=22, corner_radius=3, fg_color=COLORS['green'],
                     hover_color=COLORS['green_dark'], border_color=COLORS['line_dark'], text_color=COLORS['ink'],
-                    checkmark_color=COLORS['on_green']).grid(row=n // 4, column=n % 4 + 1, sticky='w', padx=(0, 14), pady=4)
+                    checkmark_color=COLORS['on_green']).grid(row=row + n // 4, column=n % 4 + 1, sticky='w', padx=(0, 14), pady=4)
+            row += (len(choices) + 3) // 4
         make_link(self.panel, "Clear", self.clear).pack(anchor='w', padx=8, pady=(6, 8))
         self._label()
 
