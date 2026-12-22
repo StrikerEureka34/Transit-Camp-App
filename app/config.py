@@ -78,6 +78,10 @@ BUILDINGS = [
 DISPATCH_MODES = ['Civ Flight', 'CF', 'Charter', 'Airbus', 'Cvy']
 DIRECTIONS = ['Down', 'Up']         # the two registers, and the two forms of the Army software
 MOVE_TYPES = ['Posting', 'Leave', 'Duty', 'SD Relief']     # the Army software's words
+# The choices on each paper register. The Down one has no Came by, so it offers every way.
+CAME_BY = {'Down': DISPATCH_MODES, 'Up': ['Charter', 'CF']}
+LEFT_BY = {'Down': ['Civ Flight', 'CF', 'Charter'], 'Up': ['Cvy']}
+REMARKS = {'Down': ['Leave', 'TD', 'Course', 'Posting'], 'Up': ['Leave in', 'TD in', 'Posting in']}
 
 # ── Default Admin ─────────────────────────────────────────────────────────────
 DEFAULT_ADMIN_USER = 'admin'

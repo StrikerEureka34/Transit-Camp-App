@@ -7,7 +7,7 @@ from contextlib import closing
 
 from tests import config, drop_connections, fresh_app, soldier
 from tests.ui import UITest
-from app.config import COLORS
+from app.config import COLORS, DISPATCH_MODES
 from app.database import backup
 from app.database.db_manager import DatabaseManager
 from app.services.export_service import ExportService
@@ -168,6 +168,26 @@ class Screens(UITest):
                          ('5 GR', '7 Div', 'Up', 'CF', 'Leave'))
         self.assertIn('Down', self.texts(r))        # the switch is on the screen
 
+    def test_the_choices_follow_down_or_up_as_on_the_paper_registers(self):
+        self.login()
+        r = self.frame('register')
+        remark, came_by = r.visit.boxes['remark'], r.visit.came_by_menu.menu
+        r.visit.came_by.set('Cvy')
+        r.visit.direction.set('Up')
+        self.assertEqual(remark.cget('values'), ['Leave in', 'TD in', 'Posting in'])
+        self.assertEqual(came_by.cget('values'), ['', 'Charter', 'CF'])
+        self.assertEqual(r.visit.came_by.get(), 'Cvy')      # what is there stays
+        r.visit.direction.set('Down')
+        self.assertEqual(remark.cget('values'), ['Leave', 'TD', 'Course', 'Posting'])
+        self.assertEqual(came_by.cget('values'), ['', *DISPATCH_MODES])
+        remark.set('Waiting for the late convoy')       # anything can still be typed
+        for box, text in (('army_no', '1234567A'), ('name', 'Man A')):
+            r.details.boxes[box].insert(0, text)
+        r.save()
+        self.pump()
+        self.assertEqual(self.svc.get_visits(1)[0]['remark'], 'Waiting for the late convoy')
+        self.assertEqual(remark.get(), '')          # the form is cleared for the next person
+
     def test_a_returning_person_starts_on_the_other_register(self):
         self.svc.register_soldier(soldier(direction='Down', move_type='Leave'))
         self.svc.mark_left(self.svc.open_visit(1)['id'])
@@ -184,6 +204,10 @@ class Screens(UITest):
         self.pump()
         f = dialog.fields
         self.assertEqual((f.direction.get(), f.came_by.get(), f.move_type.get()), ('Down', 'Cvy', 'Duty'))
+        self.assertEqual(f.mode_menu.menu.cget('values'), ['', 'Civ Flight', 'CF', 'Charter'])
+        f.direction.set('Up')
+        self.assertEqual(f.mode_menu.menu.cget('values'), ['', 'Cvy'])
+        f.direction.set('Down')
         f.move_type.set('Leave')
         dialog._save()
         self.pump()

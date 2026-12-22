@@ -3,7 +3,7 @@ Boxes and pop-ups for visits and soldier details, shared by several screens.
 """
 import customtkinter as ctk
 
-from app.config import COLORS, DIRECTIONS, DISPATCH_MODES, MOVE_TYPES, RANKS
+from app.config import CAME_BY, COLORS, DIRECTIONS, DISPATCH_MODES, LEFT_BY, MOVE_TYPES, RANKS, REMARKS
 from app.services.soldier_service import SoldierService, bed_key, rank_group, suggest_bed
 from app.ui.components.styled_widgets import (
     ConfirmDialog, DateBox, ModalDialog, add_field, make_button, make_combo, make_entry, make_label, make_option_menu,
@@ -49,7 +49,7 @@ class VisitFields(ctk.CTkFrame):
         # Which register, and what the Army software asks first
         self.direction, self.came_by, self.move_type = ctk.StringVar(), ctk.StringVar(), ctk.StringVar()
         add_field(top, "Register", lambda p: make_switch(p, DIRECTIONS, self.direction))
-        add_field(top, "Came by", lambda p: make_option_menu(p, ['', *DISPATCH_MODES], self.came_by, 170))
+        self.came_by_menu = add_field(top, "Came by", lambda p: make_option_menu(p, [], self.came_by, 170))
         add_field(top, "Type of move", lambda p: make_option_menu(p, ['', *MOVE_TYPES], self.move_type, 170))
         b = self.boxes = {}
         b['reporting_date'] = add_field(rows[0], "Arrived on", DateBox)
@@ -59,16 +59,26 @@ class VisitFields(ctk.CTkFrame):
             p, [], self.building, 170, command=self._building_picked))
         self.bed = add_field(rows[0], "Bed", lambda p: make_combo(p, 110, self._show_bed_note), "")
         b['expected_date'] = add_field(rows[1], "Expected to leave", DateBox)
-        b['remark'] = add_field(rows[1], "Remark", lambda p: make_entry(p, 420))
+        b['remark'] = add_field(rows[1], "Remark", lambda p: make_combo(p, 420, lambda: None))
         if visit:
             b['despatch_date'] = add_field(rows[2], "Left on", DateBox, "Blank if still in camp")
             b['despatch_time'] = add_field(rows[2], "Time", lambda p: make_entry(p, 110))
             self.mode = ctk.StringVar(value=visit.get('mode_of_dispatch') or '')
-            add_field(rows[2], "Travelled by", lambda p: make_option_menu(p, ['', *DISPATCH_MODES], self.mode, 170))
+            self.mode_menu = add_field(rows[2], "Travelled by", lambda p: make_option_menu(p, [], self.mode, 170))
         if on_enter:
             for box in (*b.values(), self.bed):
                 getattr(box, 'entry', box).bind('<Return>', lambda e: on_enter())
+        self.direction.trace_add('write', self._offer)
+        self._offer()
         self.reset()
+
+    def _offer(self, *_):
+        """The choices of the Down or the Up paper register. What is already in a box stays."""
+        d = self.direction.get()
+        self.came_by_menu.menu.configure(values=['', *CAME_BY.get(d, DISPATCH_MODES)])
+        if self.visit:
+            self.mode_menu.menu.configure(values=['', *LEFT_BY.get(d, DISPATCH_MODES)])
+        self.boxes['remark'].configure(values=REMARKS.get(d, []))
 
     def _follow_clock(self):
         """A new arrival is now, until someone types another date or time."""
@@ -89,7 +99,7 @@ class VisitFields(ctk.CTkFrame):
 
     def _set(self, key, text):
         box = self.boxes[key]
-        if isinstance(box, DateBox):
+        if isinstance(box, (DateBox, ctk.CTkComboBox)):
             box.set(text)
         else:
             box.delete(0, 'end')
