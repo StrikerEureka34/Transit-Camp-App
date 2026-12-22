@@ -56,7 +56,8 @@ class SoldierDetailFrame(ctk.CTkFrame):
         self._details(lower)
         self._earlier(lower, [v for v in visits if not is_open(v)])
         page.place(x=0, y=0, relwidth=1, relheight=1)
-        page.lower()
+        if old:
+            page.lower(old[0])          # just below the old page: lower() alone also goes under the frame's own background
         if not self.ctrl._switching:      # changing screen draws it anyway, behind the last screen
             self.update()
         for w in old:

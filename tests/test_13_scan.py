@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 from types import SimpleNamespace
 
+import customtkinter as ctk
 from customtkinter.windows.widgets.core_widget_classes import CTkBaseClass
 
 from tests import soldier
@@ -153,3 +154,18 @@ class Smooth(UITest):
     def test_the_show_list_opens_in_one_piece(self):
         menu = self.app.frames['home'].show_menu
         self.assertLessEqual(self.paints_after(menu.button.invoke), 2)
+
+    def test_every_screen_and_a_persons_page_come_to_the_front(self):
+        def first_text(frame):
+            return next(w for w in self.walk(frame) if isinstance(w, ctk.CTkLabel) and w.winfo_ismapped() and w.cget('text'))
+        for name in self.app._nav_buttons:
+            self.app.show_frame(name)
+            self.pump()
+            self.assertFalse(self.covered(first_text(self.app.frames[name])), name)
+        page = self.app.frames['detail']
+        for open_it in (lambda: self.app.show_soldier_detail(self.a), self.app.refresh,
+                        lambda: self.app.show_soldier_detail(self.b)):
+            open_it()
+            self.pump()
+            name = next(w for w in self.walk(page) if isinstance(w, ctk.CTkLabel) and 'Man' in w.cget('text'))
+            self.assertFalse(self.covered(name), name.cget('text'))

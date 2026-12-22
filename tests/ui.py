@@ -104,6 +104,24 @@ class UITest(unittest.TestCase):
         self.pump()
         return text
 
+    def covered(self, widget):
+        """True if something is stacked over it: a sibling of it, or of a parent, that overlaps it."""
+        def box(w):
+            return w.winfo_rootx(), w.winfo_rooty(), w.winfo_rootx() + w.winfo_width(), w.winfo_rooty() + w.winfo_height()
+        x1, y1, x2, y2 = box(widget)
+        w = widget
+        while w is not w.winfo_toplevel():
+            order = list(self.app.tk.splitlist(self.app.tk.call('winfo', 'children', str(w.master))))  # lowest first
+            for name in order[order.index(str(w)) + 1:]:
+                above = w.nametowidget(name)
+                if above.winfo_toplevel() is above or not above.winfo_ismapped():
+                    continue
+                a1, b1, a2, b2 = box(above)
+                if a1 < x2 and x1 < a2 and b1 < y2 and y1 < b2:
+                    return True
+            w = w.master
+        return False
+
     def visible(self, widget, inside):
         x = widget.winfo_rootx() - inside.winfo_rootx()
         y = widget.winfo_rooty() - inside.winfo_rooty()
