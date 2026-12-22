@@ -45,14 +45,14 @@ The ZIP is not on this page. Ask whoever gave you the app, or [make it yourself]
 
 ![The daily report](docs/guide/report.png)
 
-**Without being asked**, the app makes a backup every day. Once a week it reminds an admin to copy one to a USB drive.
+**Without being asked**, the app makes a backup every day. Once a week it reminds an admin to copy one to a CD.
 
 **Out in the sun**, click **Outdoor view** for stronger colours.
 
 ## Common questions
 
 **Do I need a barcode scanner?**
-No, you can always type the Army No. If you have a USB scanner, plug it in and it works. The app was made with the Symbol LS2208 in mind. It reads the striped barcode on the label, but not the square code.
+No, you can always type the Army No. If you have a barcode scanner, plug it in and it works. The app was made with the Symbol LS2208 in mind. It reads the striped barcode on the label, but not the square code.
 
 **What if the power goes off?**
 Everything you saved is still there.

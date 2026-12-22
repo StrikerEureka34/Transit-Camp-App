@@ -1,4 +1,4 @@
-"""Automatic daily backup and the USB copy."""
+"""Automatic daily backup, and the copy on a CD or in a folder."""
 import os
 import unittest
 from datetime import date, timedelta
@@ -64,23 +64,43 @@ class BackupScreen(UITest):
         db = self.app.auth.db
         self.svc.register_soldier(soldier())
         self.auth.create_user('clerk', 'secret-11', 'operator')
-        db.set_setting('usb_copy', (date.today() - timedelta(days=8)).isoformat())
+        db.set_setting('last_copy', (date.today() - timedelta(days=8)).isoformat())
         self.login('clerk', 'secret-11')
         self.assertEqual(self.notice(), '')
         self.app._logout()
         self.login()
-        self.assertIn('for 8 days', self.notice())
-        usb = os.path.join(config.DATA_DIR, 'usb')
-        os.makedirs(usb)
-        with patch('app.ui.backup_frame.filedialog.askdirectory', return_value=usb):
-            self.click(self.app, 'Copy now')
-            self.assertEqual(len(os.listdir(usb)), 1)
-            self.assertIn('same disk', self.notice())           # does not count as a USB copy
-            self.assertEqual(self.app._days_since_usb_copy(), 8)
+        self.assertIn('copied off this laptop for 8 days', self.notice())
+        here = os.path.join(config.DATA_DIR, 'copies')
+        os.makedirs(here)
+        with patch.object(backup, 'cd_drives', return_value=[]), \
+                patch('app.ui.backup_frame.filedialog.askdirectory', return_value=here) as ask:
+            self.click(self.app, 'Copy now')                    # no CD drive: a folder instead
+            self.assertIn('no CD drive', ask.call_args.kwargs['title'])
+            self.assertEqual(len(os.listdir(here)), 1)
+            self.assertIn('lost with the laptop', self.notice())  # does not count as a copy away
+            self.assertEqual(self.app._days_since_copy(), 8)
             with patch.object(backup, 'DATA_DIR', 'Z:/camp'), patch.object(backup, 'copy_backup_to'):
-                self.app.frames['backup'].copy_to_usb()
+                self.app.frames['backup'].copy_to_folder()
         self.assertIn('Backup copied', self.notice())
-        self.assertEqual(self.app._days_since_usb_copy(), 0)
+        self.assertEqual(self.app._days_since_copy(), 0)
+
+    def test_a_cd_that_takes_files_gets_the_copy_and_a_blank_one_waits_for_windows(self):
+        self.svc.register_soldier(soldier())
+        self.login()
+        disc, waiting = (os.path.join(config.DATA_DIR, n) for n in ('disc', 'waiting'))
+        os.makedirs(disc)
+        frame = self.app.frames['backup']
+        with patch.object(backup, 'cd_drives', return_value=[disc]), patch.object(backup, 'CD_FOLDER', waiting), \
+                patch('app.ui.backup_frame.os.startfile') as opened:
+            frame.copy_to_cd()
+            self.assertEqual(len(os.listdir(disc)), 1)
+            self.assertIn('Backup copied', self.notice())
+            opened.assert_not_called()
+            backup.cd_drives.return_value = [os.path.join(disc, os.listdir(disc)[0], 'x')]   # cannot be written
+            frame.copy_to_cd()
+            self.assertEqual(len(os.listdir(waiting)), 1)
+            self.assertIn('Finish burning', self.notice())
+            opened.assert_called_once()
 
     def test_a_new_day_updates_the_list_and_makes_a_backup(self):
         self.svc.register_soldier(soldier())

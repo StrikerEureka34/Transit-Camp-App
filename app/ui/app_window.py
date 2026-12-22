@@ -112,10 +112,10 @@ class AppWindow(ctk.CTk):
         if first and self.auth.is_admin and not self.auth.db.get_setting('buildings') and not self.auth.db.get_last_visits():
             self.notify("The beds are only an example. Please set your own.", ("Set the beds", self._show_beds), seconds=120)
             return
-        days = self._days_since_usb_copy()
+        days = self._days_since_copy()
         if self.auth.is_admin and days >= 7:
-            self.notify(f"No backup has been copied to a USB drive for {days} days.",
-                        ("Copy now", self.frames['backup'].copy_to_usb), seconds=60)
+            self.notify(f"No backup has been copied off this laptop for {days} days.",
+                        ("Copy now", self.frames['backup'].copy_to_cd), seconds=60)
         elif first and self.auth.is_admin and sum(u['role'] == 'admin' and u['is_active']
                                                   for u in self.auth.db.get_all_users()) < 2:
             self.notify("You are the only admin. Add another, in case your password is forgotten.",
@@ -143,11 +143,11 @@ class AppWindow(ctk.CTk):
         known += [datetime.fromisoformat(log['timestamp']) - timedelta(hours=1) for log in logs]
         return datetime.now() < max(known)
 
-    def _days_since_usb_copy(self) -> int:
+    def _days_since_copy(self) -> int:
         db, today = self.auth.db, date.today()
-        last = db.get_setting('usb_copy')
+        last = db.get_setting('last_copy')
         if not last:
-            db.set_setting('usb_copy', today.isoformat())       # start counting now
+            db.set_setting('last_copy', today.isoformat())       # start counting now
             return 0
         return (today - date.fromisoformat(last)).days
 

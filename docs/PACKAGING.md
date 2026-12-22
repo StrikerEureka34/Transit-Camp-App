@@ -37,6 +37,6 @@ The app makes its own empty `data` folder the first time it starts.
 
 ## Good to know
 
-- The program is not signed, so Windows or an antivirus may ask about it. The user guide explains what to click. A ZIP copied from a USB drive usually raises no question.
+- The program is not signed, so Windows or an antivirus may ask about it. The user guide explains what to click. A ZIP copied from a CD usually raises no question.
 - It runs on 64-bit Windows 10 and 11.
 - To update a camp, they copy their `data` folder into the new version. The steps are on page 15 of the user guide.

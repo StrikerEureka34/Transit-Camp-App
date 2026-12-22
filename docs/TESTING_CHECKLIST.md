@@ -48,7 +48,8 @@ Things to try by hand on the camp laptop. The automatic tests cover the rest:
 ## 7. Backup
 
 - [ ] Opening the app makes today's backup
-- [ ] **Copy to a USB drive** puts it on the drive
+- [ ] **Copy to a CD** puts it on a CD that takes files, or opens the CD window with the backup waiting; **Finish burning** puts it on a blank CD
+- [ ] **Copy to a folder** puts it in the folder
 - [ ] Restore works on a **copy** of the app folder
 
 ## 8. Screens

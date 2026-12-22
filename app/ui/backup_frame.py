@@ -23,7 +23,8 @@ class BackupFrame(ctk.CTkFrame):
         row = ctk.CTkFrame(self, fg_color='transparent')
         row.pack(anchor='w', pady=(0, 16))
         make_button(row, "Back up now", self._create, main=True, width=150).pack(side='left')
-        make_button(row, "Copy to a USB drive", self.copy_to_usb, width=170).pack(side='left', padx=10)
+        make_button(row, "Copy to a CD", self.copy_to_cd, width=140).pack(side='left', padx=(10, 0))
+        make_button(row, "Copy to a folder", self.copy_to_folder, width=150).pack(side='left', padx=10)
         make_button(row, "Restore from a file", self._restore_from_file, width=170).pack(side='left')
         self.table = Table(self, [("Made", 30), ("Size", 12)], buttons_width=210, empty="No backups yet.")
         self.table.pack(fill='both', expand=True)
@@ -39,22 +40,34 @@ class BackupFrame(ctk.CTkFrame):
         self.ctrl.notify("Backup made.")
         self.refresh()
 
-    def copy_to_usb(self):
-        drives = backup.usb_drives()
-        folder = filedialog.askdirectory(title="Choose the USB drive", initialdir=drives[0] if drives else None)
-        if not folder:
+    def copy_to_cd(self):
+        drives = backup.cd_drives()
+        if not drives:
+            self.copy_to_folder("This laptop has no CD drive. Choose a folder")
             return
+        self._copy(drives[0], cd=True)
+
+    def copy_to_folder(self, title="Choose a folder"):
+        folder = filedialog.askdirectory(title=title)
+        if folder:
+            self._copy(folder)
+
+    def _copy(self, folder, cd=False):
         try:
-            backup.copy_backup_to(folder)
+            copy = backup.copy_backup_to(folder, cd)
         except (OSError, ValueError) as e:
             MessageBox(self.ctrl, "Not copied", str(e))
             return
         self.refresh()
-        if os.path.splitdrive(os.path.abspath(folder))[0].upper() == os.path.splitdrive(backup.DATA_DIR)[0].upper():
-            self.ctrl.notify("Copied, but to the same disk as the app. A USB drive is safer.")
+        if not cd and os.path.splitdrive(os.path.abspath(folder))[0].upper() == os.path.splitdrive(backup.DATA_DIR)[0].upper():
+            self.ctrl.notify("Copied, but to this laptop. It is lost with the laptop, so a CD is safer.")
             return
-        DatabaseManager.get_instance().set_setting('usb_copy', date.today().isoformat())
-        self.ctrl.notify("Backup copied. Lock the USB drive away.")
+        DatabaseManager.get_instance().set_setting('last_copy', date.today().isoformat())
+        if os.path.dirname(copy) == backup.CD_FOLDER:
+            os.startfile(os.path.normpath(folder))
+            self.ctrl.notify("Almost done. In the CD window, click Finish burning (under the three dots).", seconds=120)
+        else:
+            self.ctrl.notify("Backup copied. Lock it away.")
 
     def _restore_from_file(self):
         path = filedialog.askopenfilename(title="Choose a backup", filetypes=[("Backup", "*.zip")])

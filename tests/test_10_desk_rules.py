@@ -78,12 +78,12 @@ class DeleteVisit(unittest.TestCase):
 
 
 class LostLaptop(unittest.TestCase):
-    def test_a_new_laptop_takes_the_usb_backup_and_the_old_password(self):
+    def test_a_new_laptop_takes_the_backup_on_cd_and_the_old_password(self):
         auth, svc = fresh_app()
         auth.change_password(auth.user_id, 'old-camp-pass')
         svc.register_soldier(soldier(name='Man A', bed_no='Barrack A-1'))
-        usb = tempfile.mkdtemp()
-        copy = backup.copy_backup_to(usb)
+        cd = tempfile.mkdtemp()
+        copy = backup.copy_backup_to(cd, cd=True)
         auth, svc = fresh_app()                     # the new laptop: empty, its own key
         auth.change_password(auth.user_id, 'any-new-pass')
         drop_connections()                          # the Backup screen closes the records first
@@ -93,7 +93,7 @@ class LostLaptop(unittest.TestCase):
         self.assertFalse(again.login('admin', 'any-new-pass')[0])
         self.assertTrue(again.login('admin', 'old-camp-pass')[0])
         self.assertEqual([v['name'] for v in SoldierService().in_camp()], ['Man A'])
-        shutil.rmtree(usb)
+        shutil.rmtree(cd)
 
 
 class Passwords(unittest.TestCase):

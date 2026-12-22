@@ -51,7 +51,7 @@ class DataSafety(unittest.TestCase):
         with open(backup.create_backup(), 'rb') as f:
             saved = f.read()
         _, self.svc = fresh_app()        # new computer: different key, empty database
-        path = os.path.join(config.DATA_DIR, 'from_usb.zip')
+        path = os.path.join(config.DATA_DIR, 'from_cd.zip')
         with open(path, 'wb') as f:
             f.write(saved)
         self.restore(path)

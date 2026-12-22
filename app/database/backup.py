@@ -54,21 +54,32 @@ def daily_backup():
         delete_backup(path)
 
 
-def copy_backup_to(folder: str) -> str:
-    """Make a new backup, copy it to the folder and check the copy. Returns its path."""
+# ponytail: Windows' usual folder for files waiting to go on a CD; a folder moved by IT is not followed
+CD_FOLDER = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'Windows', 'Burn', 'Burn')
+
+
+def copy_backup_to(folder: str, cd: bool = False) -> str:
+    """Make a new backup, copy it to the folder and check the copy. Returns its path.
+    A blank CD cannot take a file directly: then the copy waits in CD_FOLDER, for Windows to burn."""
     path = create_backup()
-    copy = shutil.copy(path, folder)
+    try:
+        copy = shutil.copy(path, folder)
+    except OSError:
+        if not cd:
+            raise
+        os.makedirs(CD_FOLDER, exist_ok=True)
+        copy = shutil.copy(path, CD_FOLDER)
     with zipfile.ZipFile(copy) as zf:
         if zf.testzip():
-            raise OSError("The copy is damaged. Please try another drive.")
+            raise OSError("The copy is damaged. Please try another CD or folder.")
     return copy
 
 
-def usb_drives() -> list[str]:
-    """Drive letters Windows calls removable, e.g. ['E:/']."""
+def cd_drives() -> list[str]:
+    """Drive letters Windows calls CD or DVD drives, e.g. ['E:/']."""
     try:
         import ctypes
-        return [f"{c}:/" for c in 'DEFGHIJKLMNOPQRSTUVWXYZ' if ctypes.windll.kernel32.GetDriveTypeW(f"{c}:\\") == 2]
+        return [f"{c}:/" for c in 'DEFGHIJKLMNOPQRSTUVWXYZ' if ctypes.windll.kernel32.GetDriveTypeW(f"{c}:\\") == 5]
     except AttributeError:      # not on Windows
         return []
 

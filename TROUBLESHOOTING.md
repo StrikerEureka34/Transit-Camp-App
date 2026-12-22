@@ -27,7 +27,7 @@ Use this when the app cannot open its Backup screen.
 
 1. Close the app.
 2. Copy the `data` folder somewhere safe.
-3. Open a ZIP from `data\backups` or the USB drive. It holds `transit_camp.db` and `.keyfile`.
+3. Open a ZIP from `data\backups` or the CD. It holds `transit_camp.db` and `.keyfile`.
 4. Delete `transit_camp.db-wal` and `transit_camp.db-shm` from `data` if they are there.
 5. Copy both files from the ZIP into `data`, and replace the old ones.
 6. Start the app.
@@ -39,7 +39,7 @@ The app uses the laptop's clock. On an old laptop the small battery inside can b
 ## The scanner does nothing
 
 1. Open Notepad and scan a printed label. The scanner should type something like `TC-202612-00001`.
-2. If nothing appears, try another USB port and another cable.
+2. If nothing appears, try another port and another cable.
 3. If it works in Notepad but not in the app, click the scan box on **In camp** first.
 
 Laser scanners read the striped barcode on paper. They do not read the square QR code or a screen.
