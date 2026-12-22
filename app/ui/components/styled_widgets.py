@@ -3,6 +3,7 @@ Shared building blocks, so every screen looks and behaves the same.
 """
 import calendar
 import re
+import time
 import tkinter
 from datetime import date
 from tkinter import font as tkfont
@@ -184,7 +185,7 @@ class Table(ctk.CTkFrame):
                          border_width=1, border_color=COLORS['line'])
         self.sortable, self.sorted_by = sortable, None      # (column number, backwards)
         self.columns, self.bold, self.buttons_width, self.empty = columns, bold, buttons_width, empty
-        self.button_width = button_width
+        self.button_width, self._quiet_until = button_width, 0.0
         self.rows: list[dict] = []
         self._drawn_width = 0
         self._old_colours = False
@@ -309,7 +310,7 @@ class Table(ctk.CTkFrame):
                 strong = color in (COLORS['red'], COLORS['amber']) or i == self.bold
                 cells.append(put(row, n, text, fonts[16, 'bold' if strong else 'normal'], color or COLORS['ink']))
             for n, (text, command) in enumerate(data.get('buttons', ())):
-                make_button(row, text, command, width=130 if len(text) > 9 else self.button_width, height=32).pack(side='right', padx=(6, 18 if n == 0 else 0))
+                make_button(row, text, self._once(command), width=130 if len(text) > 9 else self.button_width, height=32).pack(side='right', padx=(6, 18 if n == 0 else 0))
             if data.get('open'):
                 self._make_clickable(row, cells, data['open'])
             if data.get('note'):
@@ -318,6 +319,16 @@ class Table(ctk.CTkFrame):
                               justify='left', wraplength=width - 2 * pad).pack(fill='x', padx=pad, pady=(0, 8))
             rule(self._body, COLORS['line'])
         self._fonts = fonts             # tkinter forgets fonts nobody holds on to
+
+    def _once(self, command):
+        """A double-click runs a row button once. Its second click would land on the row
+        drawn in its place, and mark the next person left or entered."""
+        def run():
+            if time.monotonic() >= self._quiet_until:
+                command()
+                # From when the new rows are drawn: a slow laptop queues the second click meanwhile
+                self._quiet_until = time.monotonic() + 0.5      # Windows' double-click time
+        return run
 
     def _make_clickable(self, row, cells, command):
         def shade(name):

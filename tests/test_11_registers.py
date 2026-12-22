@@ -218,10 +218,21 @@ class ToEnter(UITest):
         self.assertEqual(len(t.table.rows), 2)
         self.click(t.table, 'Copy')
         self.assertEqual(self.app.clipboard_get(), '1111111A')
+        self.pump(0.6)                      # pasting into the Army software takes longer than a double-click
         self.click(t.table, 'Entered')
         self.assertEqual((len(t.table.rows), self.menu()), (1, 'To enter (2)'))
         self.click(self.app._notice, 'Undo')
         self.assertEqual((len(t.table.rows), self.menu()), (2, 'To enter (3)'))
+
+    def test_a_double_click_on_entered_marks_one_row(self):
+        for army_no in ('1111111A', '2222222B'):
+            self.svc.register_soldier(soldier(army_no=army_no, direction='Down'))
+        self.login()
+        t = self.frame('to_enter')
+        self.button(t.table, 'Entered').invoke()
+        self.button(t.table, 'Entered').invoke()     # the second click lands on the row drawn in its place
+        self.pump()
+        self.assertEqual([r['cells'][0] for r in t.table.rows], ['2222222B'])
 
     def test_flag_shows_on_the_lists_and_the_page_until_cleared(self):
         self.svc.register_soldier(soldier(direction='Down'))
