@@ -27,6 +27,7 @@ from app.ui.register_frame import RegisterFrame
 from app.ui.report_frame import ReportFrame
 from app.ui.search_frame import SearchFrame
 from app.ui.soldier_detail_frame import SoldierDetailFrame
+from app.ui.to_enter_frame import ToEnterFrame
 from app.utils.helpers import open_file_external
 
 
@@ -169,7 +170,7 @@ class AppWindow(ctk.CTk):
         cover = self._picture_of_window()
         self._set_view('indoor' if self._view == 'outdoor' else 'outdoor')
         self.auth.db.set_setting('view', self._view)
-        self._view_button.configure(text=self._other_view())
+        self._bar_text(self._view_button, self._other_view())
         self.update()                       # paint everything behind the picture first
         cover.after(60, cover.destroy)
 
@@ -204,7 +205,7 @@ class AppWindow(ctk.CTk):
         bar = ctk.CTkFrame(self, fg_color=COLORS['bar'], corner_radius=0, height=54)
         bar.pack(fill='x')
         bar.pack_propagate(False)
-        make_label(bar, "Transit Camp", size=20, heading=True, color=COLORS['bar_text']).pack(side='left', padx=(28, 26))
+        make_label(bar, "Transit Camp", size=20, heading=True, color=COLORS['bar_text']).pack(side='left', padx=(28, 16))
         make_button(bar, "Help", self.open_guide, width=76, height=34).pack(side='right', padx=(6, 28))
         self._bar_button(bar, "Log out", self._logout).pack(side='right')
         make_label(bar, self.auth.username, size=14, color=COLORS['bar_text']).pack(side='right', padx=(0, 6))
@@ -216,7 +217,7 @@ class AppWindow(ctk.CTk):
         self._content.pack(fill='both', expand=True, padx=28, pady=18)
 
         screens = [('home', "In camp", InCampFrame), ('register', "Register", RegisterFrame),
-                   ('search', "Search", SearchFrame), ('report', "Daily report", ReportFrame)]
+                   ('to_enter', "To enter", ToEnterFrame), ('search', "Search", SearchFrame), ('report', "Daily report", ReportFrame)]
         if self.auth.is_admin:
             screens += [('admin', "Admin", AdminFrame), ('backup', "Backup", BackupFrame)]
         for name, title, frame in screens:
@@ -226,12 +227,17 @@ class AppWindow(ctk.CTk):
         self.frames['arrival'] = ArrivalFrame(self._content, self)
         self.frames['detail'] = SoldierDetailFrame(self._content, self)
 
+    @classmethod
+    def _bar_button(cls, bar, text, command):
+        button = ctk.CTkButton(bar, command=command, font=ctk.CTkFont(FONT_FAMILY, 15), corner_radius=0, height=54,
+                               fg_color=COLORS['bar'], hover_color=COLORS['bar_hover'], text_color=COLORS['bar_text'])
+        cls._bar_text(button, text)
+        return button
+
     @staticmethod
-    def _bar_button(bar, text, command):
-        font = ctk.CTkFont(FONT_FAMILY, 15)
-        return ctk.CTkButton(bar, text=text, command=command, font=font, corner_radius=0, height=54,
-                             width=font.measure(text) + 30, fg_color=COLORS['bar'],
-                             hover_color=COLORS['bar_hover'], text_color=COLORS['bar_text'])
+    def _bar_text(button, text):
+        """Close together, so the whole menu fits a 1024-wide window."""
+        button.configure(text=text, width=button.cget('font').measure(text) + 16)
 
     def _clear_all(self):
         self._hide_notice()
@@ -273,6 +279,11 @@ class AppWindow(ctk.CTk):
     def refresh(self):
         """Read the visible screen's records again."""
         self.frames[self._current_frame].refresh()
+        self.update_to_enter_count()
+
+    def update_to_enter_count(self):
+        n = len(SoldierService().to_enter())
+        self._bar_text(self._nav_buttons['to_enter'], f"To enter ({n})" if n else "To enter")
 
     def show_soldier_detail(self, system_id: str):
         """Open a soldier's page. Back returns to wherever this was opened from."""

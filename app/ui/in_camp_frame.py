@@ -5,7 +5,7 @@ import re
 
 import customtkinter as ctk
 
-from app.config import COLORS, RANKS
+from app.config import COLORS, DIRECTIONS, RANKS
 from app.services.report_service import in_camp_pages
 from app.services.soldier_service import SoldierService, bed_key, building_of, rank_group
 from app.ui.components.styled_widgets import (
@@ -33,6 +33,7 @@ def camp_filters(buildings: list[dict]) -> dict:
     """{choice in the Show box: test for a visit}"""
     return {
         EVERYONE: lambda v: True,
+        **{d: lambda v, d=d: v['direction'] == d for d in DIRECTIONS},
         "Overdue": lambda v: (v['late'] or 0) > 0,
         "Due today": lambda v: v['late'] == 0,
         "No bed": lambda v: not bed_key(v['bed_no']),
@@ -139,7 +140,7 @@ class InCampFrame(ctk.CTkFrame):
         self.table.show([{
             'cells': [(v['bed_no'], COLORS['amber']) if v['shared']
                       else v['bed_no'] if bed_key(v['bed_no']) else ("No bed", COLORS['quiet']),
-                      v['rank'], v['name'], v['fmn'] or '',
+                      v['rank'], (v['name'], COLORS['red']) if v['check_note'] else v['name'], v['fmn'] or '',
                       f"{short_date(v['reporting_date'])}  {v['reporting_time']}",
                       '' if v['days'] is None else v['days'], expected_cell(v)],
             'open': lambda sid=v['system_id']: self.ctrl.show_soldier_detail(sid),

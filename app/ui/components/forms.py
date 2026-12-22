@@ -331,6 +331,24 @@ class EditDetails(_EditDialog):
         return SoldierService().update_soldier(self.soldier['id'], values, *user)
 
 
+class FlagDialog(_EditDialog):
+    """Details that look wrong but cannot be fixed now. Shows in red until cleared or fixed."""
+
+    def __init__(self, ctrl, soldier, on_saved):
+        self.soldier = soldier
+        super().__init__(ctrl, "Flag", f"{soldier['rank']} {soldier['name']}. What looks wrong?", on_saved)
+
+    def make_fields(self):
+        note = make_entry(self, 440, self.soldier['check_note'] or '')
+        note.bind('<Return>', lambda e: self._save())
+        note.values = note.get
+        return note
+
+    def save(self, note, *user):
+        SoldierService().set_flag(self.soldier['id'], note, *user)
+        return True, ''
+
+
 class EditBuilding(_EditDialog):
     """A new building, or changes to an existing one."""
 

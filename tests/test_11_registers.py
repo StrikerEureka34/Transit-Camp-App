@@ -1,13 +1,15 @@
 """The Down and Up registers, and the list of what is still to enter into the Army software."""
 import sqlite3
+import tkinter
 import unittest
 from contextlib import closing
 
 from tests import config, drop_connections, fresh_app, soldier
 from tests.ui import UITest
+from app.config import COLORS
 from app.database import backup
 from app.database.db_manager import DatabaseManager
-from app.ui.components.forms import EditVisit
+from app.ui.components.forms import EditVisit, FlagDialog
 
 NEW_COLUMNS = {'soldiers': ('unit', 'check_note'),
                'visits': ('direction', 'move_type', 'came_by', 'entered_arrival', 'entered_departure')}
@@ -184,6 +186,73 @@ class Screens(UITest):
         dialog._save()
         self.pump()
         self.assertEqual(self.svc.open_visit(1)['move_type'], 'Leave')
+
+
+class ToEnter(UITest):
+    def menu(self):
+        return self.app._nav_buttons['to_enter'].cget('text')
+
+    def test_to_enter_copies_marks_and_undoes(self):
+        for army_no, direction in (('1111111A', 'Down'), ('2222222B', 'Down'), ('3333333C', 'Up')):
+            self.svc.register_soldier(soldier(army_no=army_no, direction=direction))
+        self.login()
+        self.assertEqual(self.menu(), 'To enter (3)')
+        t = self.frame('to_enter')
+        t.direction.set('Down')
+        self.pump()
+        self.assertEqual(len(t.table.rows), 2)
+        self.click(t.table, 'Copy')
+        self.assertEqual(self.app.clipboard_get(), '1111111A')
+        self.click(t.table, 'Entered')
+        self.assertEqual((len(t.table.rows), self.menu()), (1, 'To enter (2)'))
+        self.click(self.app._notice, 'Undo')
+        self.assertEqual((len(t.table.rows), self.menu()), (2, 'To enter (3)'))
+
+    def test_flag_shows_on_the_lists_and_the_page_until_cleared(self):
+        self.svc.register_soldier(soldier(direction='Down'))
+        self.login()
+        t = self.frame('to_enter')
+        self.click(t.table, 'Flag')
+        dialog, = self.popups(FlagDialog)
+        dialog.fields.insert(0, 'Unit differs')
+        self.click(dialog, 'Save')
+        self.assertIn('Check: Unit differs', self.texts(t.table))
+        home = self.frame('home')
+        name, = [w for w in self.walk(home.table) if isinstance(w, tkinter.Label) and w.cget('text') == 'Test Soldier']
+        self.assertEqual(name.cget('fg'), home._apply_appearance_mode(COLORS['red']))
+        self.app.show_soldier_detail(self.svc.find('1234567A')['system_id'])
+        self.pump()
+        page = self.app.frames['detail']
+        self.assertIn('Check: Unit differs', self.texts(page))
+        self.click(page, 'Clear')
+        self.assertNotIn('Check: Unit differs', self.texts(page))
+        self.assertEqual(self.svc.find('1234567A')['check_note'], '')
+
+    def test_in_camp_can_show_only_down_or_up(self):
+        self.svc.register_soldier(soldier(army_no='1111111A', name='Down Man', direction='Down'))
+        self.svc.register_soldier(soldier(army_no='2222222B', name='Up Man', direction='Up'))
+        self.login()
+        home = self.frame('home')
+        for choice, names in (('Down', ['Down Man']), ('Up', ['Up Man'])):
+            home.showing.set(choice)
+            home._filter()
+            self.pump()
+            self.assertEqual([r['visit']['name'] for r in home.table.rows], names)
+
+    def test_the_row_buttons_fit_in_a_small_window(self):
+        self.svc.register_soldier(soldier(army_no='15123456K', direction='Down', came_by='Civ Flight',
+                                          move_type='SD Relief', remark='Counter 4'))
+        self.login()
+        self.app.geometry('1024x700+-4000+0')
+        t = self.frame('to_enter')
+        self.pump(0.4)
+        for text in ('Copy', 'Entered', 'Edit', 'Flag'):
+            with self.subTest(text):
+                self.assertTrue(self.visible(self.button(t.table, text), self.app._content))
+        self.assertIn('15123456K', self.texts(t.table))        # never cut short: it is what they type
+        self.assertIn('20 Dec 08:00', self.texts(t.table))     # last year's date keeps its time
+        for name, item in self.app._nav_buttons.items():        # the new menu item pushes none off
+            self.assertTrue(self.visible(item, item.master), name)
 
 
 if __name__ == '__main__':

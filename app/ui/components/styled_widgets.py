@@ -166,10 +166,12 @@ def natural(text: str) -> list:
 class Table(ctk.CTkFrame):
     """Ruled list, like a page of a register.
 
-    columns: [(title, share of the width)]. Each row passed to show() is a dict:
+    columns: [(title, share of the width)], or (title, share, narrowest list it shows in), so a
+    narrow window drops the least needed first. Each row passed to show() is a dict:
       cells    text, or (text, color) to make it stand out
       open     optional, called when the row is clicked
-      buttons  optional [(text, command)]
+      buttons  optional [(text, command)], the first on the right
+      note     optional (text, color), a line under the row
       sort     optional {column number: what to sort by}, where the text itself would sort wrongly
     With sortable=True a click on a heading sorts, another reverses, a third goes back.
     Long lists are split into pages: Windows cannot draw a list of 700 rows in one piece.
@@ -177,11 +179,12 @@ class Table(ctk.CTkFrame):
     PAGE = 50
 
     def __init__(self, parent, columns, bold=None, buttons_width=0, empty="Nothing here yet.",
-                 sortable=False):
+                 sortable=False, button_width=90):
         super().__init__(parent, fg_color=COLORS['paper'], corner_radius=0,
                          border_width=1, border_color=COLORS['line'])
         self.sortable, self.sorted_by = sortable, None      # (column number, backwards)
         self.columns, self.bold, self.buttons_width, self.empty = columns, bold, buttons_width, empty
+        self.button_width = button_width
         self.rows: list[dict] = []
         self._drawn_width = 0
         self._old_colours = False
@@ -259,7 +262,8 @@ class Table(ctk.CTkFrame):
         self._head.configure(bg=paper)
         pad = round(18 * scale)
         usable = width - 2 * pad - round(self.buttons_width * scale)
-        shares = [share for _, share in self.columns]
+        shown = [i for i, (_, _, *least) in enumerate(self.columns) if not least or width >= least[0] * scale]
+        shares = [self.columns[i][1] for i in shown]
         edges = [pad + usable * sum(shares[:i]) // sum(shares) for i in range(len(shares) + 1)]
         fonts = {(size, weight): tkfont.Font(family=FONT_FAMILY, size=-round(size * scale), weight=weight)
                  for size, weight in ((13, 'normal'), (16, 'normal'), (16, 'bold'))}
@@ -280,9 +284,9 @@ class Table(ctk.CTkFrame):
 
         titles = tkinter.Frame(self._head, bg=paper, height=round(36 * scale))
         titles.pack(fill='x')
-        for i, (title, _) in enumerate(self.columns):
-            here = self.sorted_by and self.sorted_by[0] == i
-            head = put(titles, i, title + (' ▼' if self.sorted_by[1] else ' ▲') if here else title,
+        for n, i in enumerate(shown):
+            title, here = self.columns[i][0], self.sorted_by and self.sorted_by[0] == i
+            head = put(titles, n, title + (' ▼' if self.sorted_by[1] else ' ▲') if here else title,
                        fonts[13, 'normal'], COLORS['ink' if here else 'quiet'])
             if self.sortable:
                 head.configure(cursor='hand2')
@@ -299,14 +303,19 @@ class Table(ctk.CTkFrame):
             row.pack(fill='x')
             row.pack_propagate(False)
             cells = []
-            for i, cell in enumerate(data['cells']):
+            for n, i in enumerate(shown):
+                cell = data['cells'][i]
                 text, color = cell if isinstance(cell, tuple) else (cell, None)
                 strong = color in (COLORS['red'], COLORS['amber']) or i == self.bold
-                cells.append(put(row, i, text, fonts[16, 'bold' if strong else 'normal'], color or COLORS['ink']))
+                cells.append(put(row, n, text, fonts[16, 'bold' if strong else 'normal'], color or COLORS['ink']))
             for n, (text, command) in enumerate(data.get('buttons', ())):
-                make_button(row, text, command, width=130 if len(text) > 9 else 90, height=32).pack(side='right', padx=(6, 18 if n == 0 else 0))
+                make_button(row, text, command, width=130 if len(text) > 9 else self.button_width, height=32).pack(side='right', padx=(6, 18 if n == 0 else 0))
             if data.get('open'):
                 self._make_clickable(row, cells, data['open'])
+            if data.get('note'):
+                text, color = data['note']
+                tkinter.Label(self._body, text=text, font=fonts[16, 'bold'], fg=pick(color), bg=paper, anchor='w',
+                              justify='left', wraplength=width - 2 * pad).pack(fill='x', padx=pad, pady=(0, 8))
             rule(self._body, COLORS['line'])
         self._fonts = fonts             # tkinter forgets fonts nobody holds on to
 

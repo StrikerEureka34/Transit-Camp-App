@@ -36,6 +36,11 @@ class SoldierDetailFrame(ctk.CTkFrame):
         make_title(name, self.who).pack(anchor='w')
         make_label(name, ".  ".join(filter(None, (s['fmn'], f"Army No {s['army_no']}"))),
                    size=16, color=COLORS['quiet']).pack(anchor='w')
+        if s['check_note']:
+            flag = ctk.CTkFrame(name, fg_color='transparent')
+            flag.pack(anchor='w', pady=(4, 0))
+            make_label(flag, f"Check: {s['check_note']}", size=16, bold=True, color=COLORS['red']).pack(side='left')
+            make_link(flag, "Clear", self._clear_flag).pack(side='left', padx=(12, 0))
         if current:
             make_button(top, "Mark left", lambda: self.ctrl.mark_left(current['id'], self.who),
                         main=True, width=150, height=46).pack(side='right')
@@ -108,6 +113,10 @@ class SoldierDetailFrame(ctk.CTkFrame):
         } for v in visits])
 
     # ── Actions ───────────────────────────────────────────────────────────
+
+    def _clear_flag(self):
+        SoldierService().clear_flag(self.soldier['id'], self.ctrl.auth.user_id, self.ctrl.auth.username)
+        self.refresh()
 
     def _edit_visit(self, visit):
         EditVisit(self.ctrl, visit, self.who, self.refresh)
