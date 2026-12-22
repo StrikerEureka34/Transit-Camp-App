@@ -113,7 +113,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <li>On <b>In camp</b>, type their Army No in the box and press <b>Enter</b>.</li>
 <li>The Register screen opens with the Army No filled in. Choose the <b>rank</b> and type the <b>name</b>.</li>
 <li>Add the unit, Fmn, mobile and identity card if you have them. You can also do that later.</li>
-<li>Choose <b>Down</b> or <b>Up</b>, how they came and the type of move, as in the two paper registers. The app starts on the register you chose last, and on the way the last person came today.</li>
+<li>Check <b>Down</b> or <b>Up</b> and <b>Came by</b>, then choose the <b>Type of move</b>. Down or Up starts as it was for the last arrival, and Came by as it was for the last arrival today.</li>
 <li>Check the time and the bed. The app has already filled them in.</li>
 <li>Click <b>Register</b>.</li>
 </ol>
@@ -130,11 +130,12 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <ol>
 <li>On <b>In camp</b>, scan their label. If they do not have it, type their Army No and press <b>Enter</b>.</li>
 <li>The Arrival screen opens with their name at the top. Check that it is the right person. If they are still marked as in camp, their page opens instead.</li>
-<li>Check the bed, Down or Up and the type of move, then click <b>Save arrival</b>.</li>
+<li>Check Down or Up, Came by, the type of move and the bed, then click <b>Save arrival</b>.</li>
 </ol>
 <img src="arrival.png" alt="The Arrival screen">
-<p>Down or Up starts on the opposite of their last visit, and the type of move is the same as last time. Someone who went down last time is usually coming up now.</p>
-<p>Has their rank, unit or mobile changed? Click <b>Edit details</b> next to their name before you save.</p>
+<p>Down or Up starts on the opposite of their last visit, because someone who went down is usually coming up now. The type of move is the same as last time. Came by is as it was for the last arrival today.</p>
+<p>A visit from before version 1.3 has no Down or Up. Then it starts as for a new soldier.</p>
+<p>Has their rank, unit, Fmn or mobile changed? Click <b>Edit details</b> next to their name before you save.</p>
 <div class="tip"><p>If you know when they will go, fill in <b>Expected to leave</b>. The app then shows you who is due and who is overdue. This is only a plan. It never marks anyone as left.</p></div>
 </section>
 
@@ -144,6 +145,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <li>On <b>In camp</b>, find their row.</li>
 <li>Click <b>Mark left</b>. The app writes down the date and time, and their bed is free again.</li>
 </ol>
+<p>Their departure then waits on <b>To enter</b>, for the Army software. See page 11.</p>
 <img src="left.png" alt="The message after Mark left">
 <h3>Clicked the wrong person?</h3>
 <p>Click <b>Undo</b> at the bottom of the window. They are back in camp with the same bed. If someone else got that bed in the meantime, they come back without one.</p>
@@ -155,7 +157,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <section id="find">
 <h2>How to find someone, sort and filter</h2>
 <h3>Someone who is in camp, or was here before</h3>
-<p>Click <b>Search</b> and type a name, Army No, unit, rank or mobile. The results appear while you type. The last column shows where they are now. Click a row to see all their visits.</p>
+<p>Click <b>Search</b> and type a name, Army No, unit, Fmn, rank or mobile. The results appear while you type. The last column shows where they are now. Click a row to see all their visits.</p>
 <h3>Only some of the people</h3>
 <p>On <b>In camp</b>, use the <b>Show</b> box. You can choose people who are overdue, due today or without a bed, Down or Up, one group of ranks, or one building.</p>
 <img src="filter.png" alt="The list with a filter">
@@ -171,9 +173,10 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <p>First open the person: click their row on <b>In camp</b>, or find them in <b>Search</b>.</p>
 <img src="person.png" alt="A soldier's page">
 <h3>Name, rank, Army No, unit, Fmn, mobile or identity card</h3>
-<p>Click <b>Edit details</b>, change it, then click <b>Save</b>.</p>
-<h3>Bed, arrival time, remark, or staying longer</h3>
+<p>Click <b>Edit details</b>, change it, then click <b>Save</b>. It also clears a red <b>Check</b> line.</p>
+<h3>Bed, arrival time, Down or Up, remark, or staying longer</h3>
 <p>Click <b>Edit visit</b>, change it, then click <b>Save</b>. To change when they will go, change <b>Expected to leave</b>.</p>
+<p>A change to an arrival or departure that was already entered puts it back on <b>To enter</b>, so that you can correct the Army software too.</p>
 <h3>Left at another time, or travelled another way</h3>
 <p>Under <b>Earlier visits</b>, click <b>Edit</b> on that visit. Change <b>Left on</b>, <b>Time</b> or <b>Travelled by</b>, then click <b>Save</b>.</p>
 <h3>Marked as left by mistake, and Undo is gone</h3>
@@ -209,7 +212,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 </ol>
 <p>The square code on the label is for phones. Most scanners cannot read it.</p>
 <h3>Printing a label again</h3>
-<p>Open the person's page and click <b>Print label</b>. The printed label has the square code, the barcode and a number, without the name or Army No.</p>
+<p>Open the person's page and click <b>Print label</b>. The printed label has the square code, the barcode and a number, without the name or Army No. <b>Show label</b> shows it on the screen, with their rank, name, Army No, unit and Fmn.</p>
 <img src="label.png" alt="A printed label" style="width:36%">
 <h3>If the scanner does nothing</h3>
 <ul>
@@ -225,20 +228,21 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <h2>Copying into the Army software</h2>
 <p>Every arrival and departure also goes into the Army's movement software. <b>To enter</b> lists the ones that are not in it yet, oldest first. The menu shows how many are waiting, for example <b>To enter (4)</b>.</p>
 <ol>
-<li>Click <b>To enter</b>. Choose <b>Down</b> or <b>Up</b>, the same as the form open in the Army software.</li>
+<li>Click <b>To enter</b>. Choose <b>Down</b> or <b>Up</b>, the same as in the Army software.</li>
 <li>On the first row, click <b>Copy</b>. In the Army software, paste the Army No with <b>Ctrl+V</b>.</li>
-<li>Check that the rank and name it shows match the row.</li>
+<li>Check that the rank and name it fills in match the row.</li>
 <li>Type in the rest from the row, left to right.</li>
 <li>Click <b>Entered</b>. The row goes from the list.</li>
 </ol>
 <img src="to_enter.png" alt="The To enter screen">
 <p><b>Part</b> says what to enter: the <b>Arrival</b>, the <b>Departure</b>, or <b>Both</b> if they left before their arrival was entered. When someone leaves, they come back on the list for the departure.</p>
-<p>A wide screen also shows the bed and remark. Click a row to see everything about that person.</p>
+<p>A narrow window hides Remark, then Bed, then Name. Click elsewhere on a row to open the person's page.</p>
 <h3>Clicked Entered by mistake?</h3>
-<p>Click <b>Undo</b> at the bottom of the window.</p>
+<p>Click <b>Undo</b> at the bottom of the window. It goes away after about 15 seconds.</p>
 <h3>The details are different in the Army software</h3>
-<p>If ours are wrong, click <b>Edit</b> and correct them. If you cannot check now, click <b>Flag</b> and write what looks wrong. The note shows in red on this list and on their page, and their name is red on <b>In camp</b>. It goes when someone clicks <b>Clear</b> on their page, or saves their details.</p>
-<div class="tip"><p>If you change an arrival or departure after it was entered, for example the time, it comes back on the list so that you can correct the Army software too. Records from before version 1.3 have no Down or Up, so they are not on the list.</p></div>
+<p>If ours are wrong, click <b>Edit</b> and correct them. For a wrong time or bed, see page 8.</p>
+<p>If you cannot check now, click <b>Flag</b>, write what looks wrong and click <b>Save</b>. The note shows in red on this list and on their page, and their name is red on <b>In camp</b>. It goes when someone clicks <b>Clear</b> on their page, or saves their details with <b>Edit</b> or <b>Edit details</b>.</p>
+<div class="tip"><p>If you change an arrival or departure after it was entered, for example the time, it comes back on the list so that you can correct the Army software too. Visits from before version 1.3 have no Down or Up, so they are never on the list.</p></div>
 </section>
 
 <section id="backup">
@@ -332,6 +336,9 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 </ol>
 <p>Keep the old folder until you are sure that everything is there.</p>
 <div class="tip"><p>Always copy the <b>data</b> folder as a whole. One file in it is hidden, and without that file the records cannot be opened.</p></div>
+<h3>Coming from a version before 1.3</h3>
+<p>The old box <b>Unit or formation</b> is now two boxes, <b>Unit</b> and <b>Fmn</b>. The first time it opens, the new app makes a backup, then puts what was in the old box into <b>Unit</b>. Where that was a formation, move it to <b>Fmn</b> with <b>Edit details</b>.</p>
+<p>People in camp at that time have no Down or Up, so they are never on <b>To enter</b>, even when they leave. Enter their departures into the Army software as before.</p>
 </section>
 
 <section id="lost">
@@ -378,6 +385,10 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <p>Not on two laptops. On one laptop you can take turns. Click <b>Log out</b> when you hand over, so that the next person logs in with their own name.</p>
 <p class="q">Can I delete someone?</p>
 <p>Only a visit that was a mistake, and only an admin. See page 8.</p>
+<p class="q">I clicked Mark left or Entered twice.</p>
+<p>A double-click counts as one click. Only that one person is marked.</p>
+<p class="q">Someone is not on To enter.</p>
+<p>Click the other of <b>Down</b> and <b>Up</b> at the top: the two are listed apart. Visits from before version 1.3 are never on it. If <b>Entered</b> was clicked by mistake, type it in from their page. <b>Edit visit</b>, or <b>Edit</b> under Earlier visits, shows every box.</p>
 <p class="q">I forgot my password.</p>
 <p>Ask an admin. They can set a new one in a few seconds. See page 15.</p>
 </section>
@@ -408,7 +419,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <section id="card">
 <h2>One-page summary to keep at the desk</h2>
 <table class="card">
-<tr><td>Someone arrives</td><td><b>In camp</b>: scan the label or type the Army No, press Enter. Check the bed, then save.</td></tr>
+<tr><td>Someone arrives</td><td><b>In camp</b>: scan the label or type the Army No, press Enter. Check Down or Up and the bed, then save.</td></tr>
 <tr><td>Someone leaves</td><td><b>In camp</b>: click <b>Mark left</b> on their row. Wrong person? Click <b>Undo</b> at the bottom.</td></tr>
 <tr><td>Find a person</td><td><b>Search</b>: type the name or Army No.</td></tr>
 <tr><td>Who should have left already?</td><td><b>In camp</b>: set <b>Show</b> to <b>Overdue</b>.</td></tr>
