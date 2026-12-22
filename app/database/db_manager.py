@@ -246,7 +246,7 @@ class DatabaseManager:
         q = query.lower().strip()
         number = normalise_army_no(query)
         return [s for s in self.get_all_soldiers()
-                if any(q in (s[f] or '').lower() for f in ('army_no', 'name', 'system_id', 'rank', 'fmn', 'mobile_no'))
+                if any(q in (s[f] or '').lower() for f in ('army_no', 'name', 'system_id', 'rank', 'unit', 'fmn', 'mobile_no'))
                 or number and number in normalise_army_no(s['army_no'])]
 
     # ══════════════════════════════════════════════════════════════════════

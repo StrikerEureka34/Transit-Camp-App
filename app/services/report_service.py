@@ -138,7 +138,7 @@ def report_pages(day: date, detailed: bool = False) -> list[Image.Image]:
     who = [("Rank", 9), ("Name", 28), ("Unit", 17)]
 
     def names(visits, *last):
-        return [(v['rank'], v['name'], v['fmn'] or '', *(show(v) for show in last)) for v in visits]
+        return [(v['rank'], v['name'], v['unit'] or '', *(show(v) for show in last)) for v in visits]
 
     def bed(v): return v['bed_no'] or ''
     overdue = r['overdue'] if detailed else r['overdue'][:10]       # the overview stays on one page
@@ -162,7 +162,7 @@ def in_camp_pages(visits: list[dict] | None = None, showing: str = '') -> list[I
     p = _Pages("In camp now", f"{datetime.now():%d %b %Y, %H:%M}")
     p.table(f"{showing}: {len(visits)}" if showing else f"{len(visits)} in camp",
             [("Bed", 15), ("Rank", 9), ("Name", 28), ("Unit", 17), ("Arrived", 10), ("Days", 6), ("Expected to leave", 15)],
-            [(v['bed_no'] or '', v['rank'], v['name'], v['fmn'] or '', short_date(v['reporting_date']),
+            [(v['bed_no'] or '', v['rank'], v['name'], v['unit'] or '', short_date(v['reporting_date']),
               days_between(v['reporting_date']), short_date(v['expected_date'])) for v in visits],
             "Nobody is in camp.")
     return p.finish()

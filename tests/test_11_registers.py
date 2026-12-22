@@ -2,6 +2,7 @@
 import sqlite3
 import tkinter
 import unittest
+import zipfile
 from contextlib import closing
 
 from tests import config, drop_connections, fresh_app, soldier
@@ -9,6 +10,7 @@ from tests.ui import UITest
 from app.config import COLORS
 from app.database import backup
 from app.database.db_manager import DatabaseManager
+from app.services.export_service import ExportService
 from app.ui.components.forms import EditVisit, FlagDialog
 
 NEW_COLUMNS = {'soldiers': ('unit', 'check_note'),
@@ -186,6 +188,19 @@ class Screens(UITest):
         dialog._save()
         self.pump()
         self.assertEqual(self.svc.open_visit(1)['move_type'], 'Leave')
+
+    def test_unit_is_shown_searched_and_exported(self):
+        self.svc.register_soldier(soldier(unit='5 GR', fmn='7 Div', direction='Down', came_by='Cvy', move_type='Leave'))
+        self.assertEqual([s['army_no'] for s in self.svc.db.search_soldiers('5 gr')], ['1234567A'])
+        self.login()
+        self.assertEqual(self.frame('home').table.rows[0]['cells'][3], '5 GR')
+        self.app.show_soldier_detail(self.svc.find('1234567A')['system_id'])
+        self.pump()
+        self.assertIn('5 GR, 7 Div.  Army No 1234567A', self.texts(self.app.frames['detail']))
+        with zipfile.ZipFile(ExportService().export_zip()) as z:
+            soldiers, visits = (z.read(f'{n}.csv').decode('utf-8-sig').splitlines()[0].split(',') for n in ('soldiers', 'visits'))
+        self.assertLess({'Unit', 'Fmn'}, set(soldiers))
+        self.assertLess({'Down or Up', 'Type of move', 'Came by'}, set(visits))
 
 
 class ToEnter(UITest):

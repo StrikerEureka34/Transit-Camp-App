@@ -76,7 +76,7 @@ class SearchFrame(ctk.CTkFrame):
         self.results = [s for s in svc.search(self._searched) if self._wanted(s, now.get(s['id']))]
         self.found.configure(text=f"{len(self.results)} found.")
         self.table.show([{
-            'cells': [s['army_no'], s['rank'], s['name'], s['fmn'] or '', now[s['id']]['now'] if s['id'] in now else ''],
+            'cells': [s['army_no'], s['rank'], s['name'], s['unit'] or '', now[s['id']]['now'] if s['id'] in now else ''],
             'open': (show := lambda sid=s['system_id']: self.ctrl.show_soldier_detail(sid)),
             'buttons': [("Open", show)],
             'sort': {1: seniority(s['rank']), 4: now_key(now.get(s['id']))},

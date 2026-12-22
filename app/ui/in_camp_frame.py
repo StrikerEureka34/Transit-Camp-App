@@ -140,7 +140,7 @@ class InCampFrame(ctk.CTkFrame):
         self.table.show([{
             'cells': [(v['bed_no'], COLORS['amber']) if v['shared']
                       else v['bed_no'] if bed_key(v['bed_no']) else ("No bed", COLORS['quiet']),
-                      v['rank'], (v['name'], COLORS['red']) if v['check_note'] else v['name'], v['fmn'] or '',
+                      v['rank'], (v['name'], COLORS['red']) if v['check_note'] else v['name'], v['unit'] or '',
                       f"{short_date(v['reporting_date'])}  {v['reporting_time']}",
                       '' if v['days'] is None else v['days'], expected_cell(v)],
             'open': lambda sid=v['system_id']: self.ctrl.show_soldier_detail(sid),

@@ -5,7 +5,7 @@ import customtkinter as ctk
 
 from app.config import COLORS
 from app.services.qr_service import QRService
-from app.services.soldier_service import SoldierService, is_open
+from app.services.soldier_service import SoldierService, is_open, unit_and_fmn
 from app.ui.components.forms import EditDetails, EditVisit
 from app.ui.components.qr_print_dialog import QRPrintDialog
 from app.ui.components.styled_widgets import MessageBox, Table, make_button, make_label, make_link, make_title
@@ -34,7 +34,7 @@ class SoldierDetailFrame(ctk.CTkFrame):
         name = ctk.CTkFrame(top, fg_color='transparent')
         name.pack(side='left')
         make_title(name, self.who).pack(anchor='w')
-        make_label(name, ".  ".join(filter(None, (s['fmn'], f"Army No {s['army_no']}"))),
+        make_label(name, ".  ".join(filter(None, (unit_and_fmn(s), f"Army No {s['army_no']}"))),
                    size=16, color=COLORS['quiet']).pack(anchor='w')
         if s['check_note']:
             flag = ctk.CTkFrame(name, fg_color='transparent')

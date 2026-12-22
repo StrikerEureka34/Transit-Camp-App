@@ -56,6 +56,11 @@ def part_due(visit) -> str:
     return ' and '.join(due).capitalize()
 
 
+def unit_and_fmn(soldier) -> str:
+    """'5 GR, 7 Div', or whichever of the two is known."""
+    return ', '.join(filter(None, (soldier['unit'], soldier['fmn'])))
+
+
 def is_open(visit) -> bool:
     """True while the soldier has not left."""
     return not visit['despatch_date']

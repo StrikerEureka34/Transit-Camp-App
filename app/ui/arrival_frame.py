@@ -4,7 +4,7 @@ A soldier who is already on record arrives again.
 import customtkinter as ctk
 
 from app.config import COLORS
-from app.services.soldier_service import SoldierService
+from app.services.soldier_service import SoldierService, unit_and_fmn
 from app.ui.components.forms import EditDetails, VisitFields, bed_taken
 from app.ui.components.styled_widgets import ScrollPage, make_button, make_label, make_link, make_title
 from app.utils.helpers import short_date
@@ -47,7 +47,7 @@ class ArrivalFrame(ctk.CTkFrame):
     def _show_soldier(self):
         s = self.soldier
         self.title.configure(text=f"Arrival: {s['rank']} {s['name']}")
-        about = [s['fmn'], f"Army No {s['army_no']}"]
+        about = [unit_and_fmn(s), f"Army No {s['army_no']}"]
         visits = SoldierService().get_visits(s['id'])
         if visits:
             about.append(f"Last here {short_date(visits[0]['despatch_date'])}")

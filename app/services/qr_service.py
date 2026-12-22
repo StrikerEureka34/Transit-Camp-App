@@ -60,7 +60,7 @@ class QRService:
     def _create_label(self, qr_img: Image.Image, system_id: str,
                       soldier: dict | None, out_path: str):
         """Create the on-screen label with QR, barcode and soldier info."""
-        label_w, label_h = 500, 680
+        label_w, label_h = 500, 710
         label = Image.new('RGB', (label_w, label_h), 'white')
         draw = ImageDraw.Draw(label)
 
@@ -99,7 +99,8 @@ class QRService:
                 f"Rank: {soldier.get('rank', '')}",
                 f"Name: {soldier.get('name', '')}",
                 f"Army No: {soldier.get('army_no', '')}",
-                f"Fmn: {soldier.get('fmn', '')}",
+                f"Unit: {soldier.get('unit') or ''}",
+                f"Fmn: {soldier.get('fmn') or ''}",
             ]
             for line in lines:
                 draw.text((label_w // 2, y), line, fill='#333333',
@@ -108,7 +109,7 @@ class QRService:
 
         # Barcode of the same ID, for 1D laser readers (e.g. Symbol LS2208)
         barcode = make_barcode(system_id, px=2, height_mm=13)
-        label.paste(barcode, ((label_w - barcode.width) // 2, 535))
+        label.paste(barcode, ((label_w - barcode.width) // 2, 565))
 
         # Footer
         draw.line([(20, label_h - 50), (label_w - 20, label_h - 50)], fill='#999999')

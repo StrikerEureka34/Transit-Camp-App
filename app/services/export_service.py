@@ -11,12 +11,13 @@ from app.config import DATA_DIR
 from app.database.db_manager import DatabaseManager
 
 SOLDIER_COLUMNS = {
-    'System ID': 'system_id', 'Army No': 'army_no', 'Rank': 'rank', 'Name': 'name', 'Fmn': 'fmn',
+    'System ID': 'system_id', 'Army No': 'army_no', 'Rank': 'rank', 'Name': 'name', 'Unit': 'unit', 'Fmn': 'fmn',
     'Identity Card No': 'identity_card_no', 'Mobile No': 'mobile_no', 'Total Visits': 'visit_count',
     'Registered On': 'created_at'}
 VISIT_COLUMNS = {
     'System ID': 'system_id', 'Army No': 'army_no', 'Rank': 'rank', 'Name': 'name',
-    'Reporting Date': 'reporting_date', 'Reporting Time': 'reporting_time',
+    'Down or Up': 'direction', 'Reporting Date': 'reporting_date', 'Reporting Time': 'reporting_time',
+    'Came by': 'came_by', 'Type of move': 'move_type',
     'Expected To Leave': 'expected_date', 'Despatch Date': 'despatch_date', 'Despatch Time': 'despatch_time',
     'Stay Duration': 'stay_duration', 'Mode of Dispatch': 'mode_of_dispatch', 'Bed No': 'bed_no',
     'Remark': 'remark'}
