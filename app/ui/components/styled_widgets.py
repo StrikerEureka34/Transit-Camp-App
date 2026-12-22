@@ -17,6 +17,8 @@ from app.utils.validators import normalise_date
 
 # ── Text, boxes and buttons ───────────────────────────────────────────────────
 
+EVERYONE = "Everyone"
+
 def make_label(parent, text, size=15, bold=False, color=None, heading=False, **kw):
     kw.setdefault('anchor', 'w')
     kw.setdefault('justify', 'left')
@@ -86,6 +88,124 @@ def make_option_menu(parent, values, variable, width=200, command=None):
         dropdown_hover_color=COLORS['hover'], dropdown_text_color=COLORS['ink'])
     border.menu.pack(padx=2, pady=2)
     return border
+
+
+def scan_key(box, event, on_code):
+    """For a scan box's key release. Opens on Enter, or a moment after a full label is in the box:
+    a USB reader types like a keyboard, and many send no Enter. The moment lets the Enter of one
+    that does land here, and not in the screen the scan opens, where Enter saves."""
+    if getattr(box, 'scan_job', None):
+        box.after_cancel(box.scan_job)
+    box.scan_job = None
+    text = box.get().strip()
+    if text and event.keysym == 'Return':
+        on_code()
+    elif re.search(r'TC-\d{6}-\d{5}$', text, re.IGNORECASE):
+        box.scan_job = box.after(100, on_code)
+
+
+class TickMenu(ctk.CTkFrame):
+    """A box that opens a list with tick boxes, grouped by kind. Ticking applies at once and the
+    list stays open until Escape or a click outside. Nothing ticked reads "Everyone"."""
+
+    def __init__(self, parent, width=170, command=None):
+        super().__init__(parent, corner_radius=4, border_width=1, fg_color=COLORS['paper'],
+                         border_color=COLORS['line_dark'])
+        self.width, self.command, self.kinds, self.open = width, command, {}, False
+        self.vars: dict[tuple, tkinter.BooleanVar] = {}
+        self._font = ctk.CTkFont(FONT_FAMILY, 16)
+        self.button = ctk.CTkButton(
+            self, text=EVERYONE, command=self.toggle, width=width, height=38, corner_radius=4, anchor='w',
+            font=self._font, fg_color=COLORS['paper'], hover_color=COLORS['hover'], text_color=COLORS['ink'])
+        self.button.pack(padx=2, pady=2)
+        top = self.winfo_toplevel()
+        self.panel = ctk.CTkFrame(top, corner_radius=4, border_width=1, fg_color=COLORS['paper'],
+                                  border_color=COLORS['line_dark'])
+        self.panel.place(x=-4000, y=0)          # drawn off the window, so it opens in one piece
+        top.bind('<Button-1>', self._clicked, add='+')
+        top.bind('<Escape>', lambda e: self.close(), add='+')
+        self.bind('<Unmap>', lambda e: self.close())
+
+    def set_kinds(self, kinds: dict[str, list[str]]):
+        """Keeps the ticks that still exist. Builds the list again only if the choices changed."""
+        if kinds == self.kinds:
+            return
+        keep = {key for key, var in self.vars.items() if var.get() and key[1] in kinds.get(key[0], ())}
+        self.kinds = {kind: list(choices) for kind, choices in kinds.items()}
+        for w in self.panel.winfo_children():
+            w.destroy()
+        self.vars = {}
+        for kind, choices in self.kinds.items():
+            line = ctk.CTkFrame(self.panel, fg_color='transparent')
+            line.pack(fill='x', padx=12, pady=(10, 0))
+            make_label(line, kind, size=13, bold=True, color=COLORS['quiet'], width=70).grid(row=0, column=0, sticky='nw', pady=4)
+            for n, choice in enumerate(choices):
+                self.vars[kind, choice] = var = tkinter.BooleanVar(value=(kind, choice) in keep)
+                ctk.CTkCheckBox(
+                    line, text=choice, variable=var, command=self._changed, font=self._font,
+                    checkbox_width=22, checkbox_height=22, corner_radius=3, fg_color=COLORS['green'],
+                    hover_color=COLORS['green_dark'], border_color=COLORS['line_dark'], text_color=COLORS['ink'],
+                    checkmark_color=COLORS['on_green']).grid(row=n // 4, column=n % 4 + 1, sticky='w', padx=(0, 14), pady=4)
+        make_link(self.panel, "Clear", self.clear).pack(anchor='w', padx=8, pady=(6, 8))
+        self._label()
+
+    def ticked(self) -> dict[str, set[str]]:
+        found = {}
+        for (kind, choice), var in self.vars.items():
+            if var.get():
+                found.setdefault(kind, set()).add(choice)
+        return found
+
+    def set_ticked(self, ticked: dict[str, set[str]]):
+        for (kind, choice), var in self.vars.items():
+            var.set(choice in ticked.get(kind, ()))
+        self._label()
+
+    def names(self) -> str:
+        """The ticked choices, in the order of the list. Empty when nothing is ticked."""
+        return ", ".join(choice for (kind, choice), var in self.vars.items() if var.get())
+
+    def clear(self):
+        self.set_ticked({})
+        if self.command:
+            self.command()
+
+    def _changed(self):
+        self._label()
+        if self.command:
+            self.command()
+
+    def _label(self):
+        text = self.names() or EVERYONE
+        room = self.width - 30
+        if self._font.measure(text) > room:
+            while text and self._font.measure(text + '...') > room:
+                text = text[:-1]
+            text += '...'
+        self.button.configure(text=text)
+
+    def toggle(self):
+        self.close() if self.open else self._open()
+
+    def _open(self):
+        top = self.winfo_toplevel()
+        top.update_idletasks()
+        x = min(self.winfo_rootx() - top.winfo_rootx(), top.winfo_width() - self.panel.winfo_reqwidth() - 8)
+        y = self.winfo_rooty() - top.winfo_rooty() + self.winfo_height() + 2
+        scale = self._get_widget_scaling()      # place() scales its numbers, winfo gives pixels
+        self.panel.place(x=max(x, 0) / scale, y=y / scale)
+        self.panel.tkraise()
+        self.open = True
+
+    def close(self):
+        if self.open:
+            self.panel.place(x=-4000, y=0)
+            self.open = False
+
+    def _clicked(self, event):
+        inside = [str(self), str(self.panel)]
+        if self.open and not any(str(event.widget) == p or str(event.widget).startswith(p + '.') for p in inside):
+            self.close()
 
 
 def make_combo(parent, width, on_change):
@@ -386,24 +506,16 @@ class ModalDialog(ctk.CTkToplevel):
 
     def __init__(self, parent, title: str):
         super().__init__(parent)
+        self.withdraw()             # hidden while it is built: _fit shows it once, sized and centred
         self._under = self.grab_current()
         self._focus_after = parent.winfo_toplevel().focus_lastfor()
         self.title(title)
         self.configure(fg_color=COLORS['page'])
         self.transient(parent.winfo_toplevel())
-        self.grab_set()
         self.bind('<Escape>', lambda e: self.destroy())
-        self.after(50, self._center)
 
     def iconbitmap(self, *_):
         """CustomTkinter calls this to put its own icon on every pop-up. Keep ours."""
-
-    def _center(self):
-        self.update_idletasks()
-        over = self.master.winfo_toplevel()
-        x = over.winfo_rootx() + (over.winfo_width() - self.winfo_width()) // 2
-        y = over.winfo_rooty() + (over.winfo_height() - self.winfo_height()) // 2
-        self.geometry(f"+{x}+{y}")
 
     def destroy(self):
         super().destroy()
@@ -413,10 +525,16 @@ class ModalDialog(ctk.CTkToplevel):
             self._focus_after.focus_set()   # e.g. the scan box, ready for the next scan
 
     def _fit(self):
-        """Size to the content, so buttons are never cut off."""
+        """Size to the content, so buttons are never cut off, centre it over the app, and show it."""
         self.resizable(False, False)
         self.update_idletasks()
         tkinter.Toplevel.geometry(self, '')
+        over = self.master.winfo_toplevel()
+        x = over.winfo_rootx() + (over.winfo_width() - self.winfo_reqwidth()) // 2
+        y = over.winfo_rooty() + (over.winfo_height() - self.winfo_reqheight()) // 2
+        tkinter.Toplevel.geometry(self, f"+{x}+{y}")
+        self.deiconify()
+        self.grab_set()             # only a window on screen can hold the lock
         self.focus_set()
 
 

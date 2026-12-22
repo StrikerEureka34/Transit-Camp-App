@@ -6,9 +6,9 @@ import customtkinter as ctk
 from app.config import COLORS
 from app.services.qr_service import QRService
 from app.services.soldier_service import SoldierService, unit_and_fmn
-from app.ui.components.forms import DetailFields, VisitFields, bed_taken
+from app.ui.components.forms import AddPastVisit, BookVisit, DetailFields, VisitFields, bed_taken
 from app.ui.components.qr_print_dialog import QRPrintDialog
-from app.ui.components.styled_widgets import MessageBox, ScrollPage, make_button, make_label, make_title
+from app.ui.components.styled_widgets import MessageBox, ScrollPage, make_button, make_label, make_link, make_title
 from app.utils.helpers import print_file, short_date
 from app.utils.validators import normalise_army_no
 
@@ -26,6 +26,10 @@ class RegisterFrame(ctk.CTkFrame):
         self.found_text.pack(side='left')
         self.found_button = make_button(self.found, "Fill in", None, main=True, width=150)
         self.found_button.pack(side='left', padx=(12, 0))
+        # Shown when the form is filled in from someone's record
+        self.record = ctk.CTkFrame(self, fg_color='transparent')
+        make_link(self.record, "Add past visit", lambda: AddPastVisit(self.ctrl, self.existing, self._show_record)).pack(side='left')
+        make_link(self.record, "Book a visit", lambda: BookVisit(self.ctrl, self.existing, self._show_record)).pack(side='left')
         self.existing = self.booking = None
         # The buttons before the form, so a short window shortens the form and not them
         row = ctk.CTkFrame(self, fg_color='transparent')
@@ -46,6 +50,7 @@ class RegisterFrame(ctk.CTkFrame):
     def clear(self, army_no=''):
         self.existing = self.booking = None
         self.found.pack_forget()
+        self.record.pack_forget()
         self.details.set({'army_no': army_no})
         self.visit.rank = self.details.rank.get()
         self.visit.reset()
@@ -63,6 +68,7 @@ class RegisterFrame(ctk.CTkFrame):
         s = svc.find(number) if number else None
         if self.existing and (not s or s['id'] != self.existing['id']):
             self.existing = self.booking = None         # a different person: none of their details
+            self.record.pack_forget()
             self.details.set({'army_no': number})
             self.visit.set_rank(self.details.rank.get())
             self.note.configure(text="Only Army No, rank and name are needed.")
@@ -80,6 +86,11 @@ class RegisterFrame(ctk.CTkFrame):
         self.found_text.configure(text=text)
         self.found.pack(anchor='w', pady=(0, 10), after=self.note)
 
+    def open_record(self, s: dict):
+        """Someone on record arrives again, after a scan or New arrival: a fresh form, filled in."""
+        self.clear()
+        self._fill(s)
+
     def _fill(self, s: dict):
         """Their details, and the choices of their booking or of their last visit."""
         svc = SoldierService()
@@ -89,9 +100,19 @@ class RegisterFrame(ctk.CTkFrame):
         self.visit.start(self.booking or svc.starting_values(s['id']))
         self.found.pack_forget()
         self.problem.configure(text="")
-        booked = f", and their booking for {short_date(self.booking['reporting_date'])}" if self.booking else ""
-        self.note.configure(text=f"Filled in from their record{booked}. Register adds a new visit for them.")
+        self._show_record()
         self.visit.bed._entry.focus_set()
+
+    def _show_record(self):
+        """What the form was filled in from, and the links for their other visits."""
+        visits = SoldierService().get_visits(self.existing['id'])
+        parts = ["Filled in from their record"]
+        if visits and visits[0]['despatch_date']:
+            parts.append(f"Last here {short_date(visits[0]['despatch_date'])}")
+        if self.booking:
+            parts.append(f"Booked for {short_date(self.booking['reporting_date'])}")
+        self.note.configure(text=".  ".join(parts) + ". Register adds a new visit for them.")
+        self.record.pack(anchor='w', pady=(0, 8), after=self.note)
 
     def save(self, checked=False):
         if not checked and bed_taken(self.ctrl, self.visit, lambda: self.save(True)):
@@ -132,5 +153,7 @@ class RegisterFrame(ctk.CTkFrame):
         if any(typed[k] for k in ('army_no', 'name', 'unit', 'fmn', 'mobile_no', 'identity_card_no',
                                   'expected_date', 'remark')):
             self.visit.update_beds()
+            if self.existing:               # after a scan: the bed is all that is left to check
+                self.visit.bed._entry.focus_set()
         else:
             self.clear()

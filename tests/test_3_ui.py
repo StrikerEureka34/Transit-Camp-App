@@ -60,8 +60,8 @@ class RecordScreens(UITest):
         self.click(detail, 'Mark left')
         self.assertFalse([b for b in self.walk(detail) if getattr(b, '_text', '') == 'Mark left'])
         self.click(detail, 'New arrival')
-        self.assertEqual(self.app._current_frame, 'arrival')
-        self.click(self.app.frames['arrival'], 'Save arrival')
+        self.assertEqual(self.app._current_frame, 'register')
+        self.click(self.app.frames['register'], 'Register')
         self.assertEqual((len(self.visits(1)), len(self.visits(2))), (2, 1))
 
     # ── Editing ───────────────────────────────────────────────────────────

@@ -42,7 +42,7 @@ def run() -> int:
     for name in list(app.frames):
         if name == 'detail':
             app.show_soldier_detail(system_id)
-        elif name != 'arrival':
+        else:
             app.show_frame(name)
         app.update()
     svc.db.close()

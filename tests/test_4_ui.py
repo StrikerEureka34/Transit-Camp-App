@@ -28,13 +28,14 @@ class EverydayUse(UITest):
         self.assertEqual(self.app._current_frame, 'detail')
         self.assertIn('Sep Ram Kumar', self.texts(self.app))
 
-    def test_scan_opens_an_arrival_for_someone_who_left(self):
+    def test_scan_fills_in_register_for_someone_who_left(self):
         self.svc.mark_left(1)
         self.scan(self.sid)
-        self.assertEqual(self.app._current_frame, 'arrival')
-        arrival = self.app.frames['arrival']
-        self.assertEqual(arrival.fields.values()['bed_no'], 'Barrack A-1')
-        self.key(arrival.fields.bed._entry, '<Return>')     # Enter is enough
+        self.assertEqual(self.app._current_frame, 'register')
+        form = self.app.frames['register']
+        self.assertEqual(form.visit.values()['bed_no'], 'Barrack A-1')
+        self.assertIs(self.app.focus_get(), form.visit.bed._entry)
+        self.key(form.visit.bed._entry, '<Return>')     # Enter is enough
         self.assertEqual(self.app._current_frame, 'home')
         self.assertEqual([v['bed_no'] for v in self.svc.in_camp()], ['Barrack A-1'])
         self.assertIn('Sep Ram Kumar is in camp. Bed: Barrack A-1.', self.texts(self.app))

@@ -26,11 +26,12 @@ class SoldierDetailFrame(ctk.CTkFrame):
         self.soldier = s = svc.get_soldier_by_system_id(self.system_id)
         visits = svc.get_visits(s['id'])
         current = next((v for v in visits if is_open(v)), None)
-        for w in self.winfo_children():
-            w.destroy()
+        old = self.winfo_children()
+        # Built behind the page showing, which goes only when this one is drawn: it appears in one piece
+        self.page = page = ctk.CTkFrame(self, fg_color='transparent')
 
-        make_link(self, "Back", self.ctrl.go_back).pack(anchor='w')
-        top = ctk.CTkFrame(self, fg_color='transparent')
+        make_link(page, "Back", self.ctrl.go_back).pack(anchor='w')
+        top = ctk.CTkFrame(page, fg_color='transparent')
         top.pack(fill='x', pady=(4, 0))
         name = ctk.CTkFrame(top, fg_color='transparent')
         name.pack(side='left')
@@ -47,20 +48,26 @@ class SoldierDetailFrame(ctk.CTkFrame):
                         main=True, width=150, height=46).pack(side='right')
             self._now(current)
         else:
-            make_button(top, "New arrival", lambda: self.ctrl.show_arrival(s),
+            make_button(top, "New arrival", lambda: self.ctrl.show_register(s),
                         main=True, width=150, height=46).pack(side='right')
 
-        lower = ctk.CTkFrame(self, fg_color='transparent')
+        lower = ctk.CTkFrame(page, fg_color='transparent')
         lower.pack(fill='both', expand=True, pady=(20, 0))
         self._details(lower)
         self._earlier(lower, [v for v in visits if not is_open(v)])
+        page.place(x=0, y=0, relwidth=1, relheight=1)
+        page.lower()
+        if not self.ctrl._switching:      # changing screen draws it anyway, behind the last screen
+            self.update()
+        for w in old:
+            w.destroy()
 
     @property
     def who(self):
         return f"{self.soldier['rank']} {self.soldier['name']}"
 
     def _now(self, visit):
-        strip = ctk.CTkFrame(self, fg_color=COLORS['paper'], corner_radius=0,
+        strip = ctk.CTkFrame(self.page, fg_color=COLORS['paper'], corner_radius=0,
                              border_width=1, border_color=COLORS['line'])
         strip.pack(fill='x', pady=(16, 0))
         # The button first, so a long remark cannot push it out

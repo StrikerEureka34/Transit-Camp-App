@@ -181,22 +181,22 @@ class Screens(UITest):
         self.svc.mark_left(1)
         self.app.open_code(self.sid)                                          # the scan when they arrive
         self.pump()
-        arrival = self.app.frames['arrival']
-        self.assertEqual(arrival.fields.boxes['remark'].get(), 'Leave in')
-        self.assertIn('Booked for', arrival.about.cget('text'))
-        arrival.save()
+        form = self.app.frames['register']
+        self.assertEqual(form.visit.boxes['remark'].get(), 'Leave in')
+        self.assertIn('Booked for', form.note.cget('text'))
+        form.save()
         self.pump()
         self.assertEqual((self.svc.bookings(), self.app._current_frame), ([], 'home'))
 
-    def test_the_arrival_screen_offers_a_past_visit_and_a_booking(self):
+    def test_a_scan_into_register_offers_a_past_visit_and_a_booking(self):
         self.svc.mark_left(1)
         self.app.open_code(self.sid)
         self.pump()
-        arrival = self.app.frames['arrival']
-        self.click(arrival, 'Book a visit')
+        form = self.app.frames['register']
+        self.click(form, 'Book a visit')
         self.assertEqual(self.popups(BookVisit)[0].fields.values()['remark'], '')
         self.popups(BookVisit)[0].destroy()
-        self.click(arrival, 'Add past visit')
+        self.click(form, 'Add past visit')
         self.assertEqual(len(self.popups(AddPastVisit)), 1)
 
     def test_register_offers_to_fill_in_someone_on_record(self):

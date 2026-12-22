@@ -17,11 +17,10 @@ from app.database import backup
 from app.services.auth_service import AuthService
 from app.services.soldier_service import SoldierService
 from app.ui.admin_frame import AdminFrame
-from app.ui.arrival_frame import ArrivalFrame
 from app.ui.backup_frame import BackupFrame
 from app.ui.coming_frame import ComingFrame
 from app.ui.components.forms import EditVisit
-from app.ui.components.styled_widgets import MessageBox, make_button, make_label
+from app.ui.components.styled_widgets import ModalDialog, MessageBox, make_button, make_entry, make_label, scan_key
 from app.ui.in_camp_frame import InCampFrame
 from app.ui.login_frame import LoginFrame, NewPasswordFrame
 from app.ui.register_frame import RegisterFrame
@@ -52,6 +51,7 @@ class AppWindow(ctk.CTk):
         self._set_view(self.auth.db.get_setting('view', 'indoor'))
         self.frames: dict[str, ctk.CTkFrame] = {}
         self._current_frame: str | None = None
+        self._switching = False
         self._nav_history: list[str] = []
         self._nav_buttons: dict[str, ctk.CTkButton] = {}
         self._notice = self._notice_job = self._daily_job = None
@@ -75,8 +75,14 @@ class AppWindow(ctk.CTk):
             self.frames['new_password'].pack(fill='both', expand=True)
             return
         self._build_main_layout()
+        # Plain Tk paints at once: it stays in front until every screen is laid out behind it
+        cover = tkinter.Frame(self, bg=self._apply_appearance_mode(COLORS['page']))
+        cover.place(x=0, y=0, relwidth=1, relheight=1)
+        tkinter.Label(cover, text="Opening", font=(FONT_FAMILY, 16), bg=cover.cget('bg'),
+                      fg=self._apply_appearance_mode(COLORS['quiet'])).place(relx=0.5, rely=0.45, anchor='center')
         self.show_frame('home')
-        self.after(1, self._lay_out_the_rest)
+        self._lay_out_the_rest()
+        cover.destroy()
         self._checked_on = None
         self._daily_checks()
 
@@ -208,8 +214,9 @@ class AppWindow(ctk.CTk):
         bar = ctk.CTkFrame(self, fg_color=COLORS['bar'], corner_radius=0, height=54)
         bar.pack(fill='x')
         bar.pack_propagate(False)
-        make_label(bar, "Transit Camp", size=20, heading=True, color=COLORS['bar_text']).pack(side='left', padx=(28, 16))
-        make_button(bar, "Help", self.open_guide, width=76, height=34).pack(side='right', padx=(6, 28))
+        make_label(bar, "Transit Camp", size=20, heading=True, color=COLORS['bar_text']).pack(side='left', padx=(20, 10))
+        make_button(bar, "Scan", self.open_scan, main=True, width=64, height=34).pack(side='left', padx=(0, 10))
+        make_button(bar, "Help", self.open_guide, width=66, height=34).pack(side='right', padx=(6, 20))
         self._bar_button(bar, "Log out", self._logout).pack(side='right')
         make_label(bar, self.auth.username, size=14, color=COLORS['bar_text']).pack(side='right', padx=(0, 6))
 
@@ -227,7 +234,6 @@ class AppWindow(ctk.CTk):
             self._nav_buttons[name] = self._bar_button(bar, title, lambda n=name: self.show_frame(n))
             self._nav_buttons[name].pack(side='left')
             self.frames[name] = frame(self._content, self)
-        self.frames['arrival'] = ArrivalFrame(self._content, self)
         self.frames['detail'] = SoldierDetailFrame(self._content, self)
         self.frames['coming'] = ComingFrame(self._content, self)
 
@@ -270,7 +276,7 @@ class AppWindow(ctk.CTk):
             frame.place_forget()        # nothing to do for one opened meanwhile: it is packed
 
     def show_frame(self, name: str):
-        if name not in self.frames or name == self._current_frame:
+        if name not in self.frames or name == self._current_frame or self._switching:
             return
         if self._current_frame:
             self._nav_history.append(self._current_frame)
@@ -280,11 +286,24 @@ class AppWindow(ctk.CTk):
         self._switch_to(self._nav_history.pop() if self._nav_history else 'home')
 
     def _switch_to(self, name: str):
-        if self._current_frame:
-            self.frames[self._current_frame].pack_forget()
+        """The new screen is filled in and drawn behind the one showing, then swapped in whole."""
+        old, new = self.frames.get(self._current_frame), self.frames[name]
         self._current_frame = name
-        self.frames[name].pack(fill='both', expand=True)
-        self.refresh()
+        if old is None:
+            new.pack(fill='both', expand=True)
+            self.refresh()
+        else:
+            new.place(x=0, y=0, relwidth=1, relheight=1)
+            new.lower(old)
+            self._switching = True
+            try:
+                self.refresh()
+                self.update()
+            finally:
+                self._switching = False
+            old.pack_forget()
+            new.place_forget()
+            new.pack(fill='both', expand=True)
         if name in self._nav_buttons:       # a soldier's page keeps the menu item it was opened from
             for key, button in self._nav_buttons.items():
                 here = key == name
@@ -308,22 +327,28 @@ class AppWindow(ctk.CTk):
             self.refresh()
         self.show_frame('detail')
 
-    def show_arrival(self, soldier: dict):
-        self.frames['arrival'].open(soldier)
-        self.show_frame('arrival')
+    def show_register(self, soldier: dict):
+        """Register, filled in from their record: they have just arrived again."""
+        self.frames['register'].open_record(soldier)
+        self.show_frame('register')
 
-    def open_soldier(self, soldier: dict):
-        """In camp: their page. Not in camp: they have just arrived."""
+    def open_soldier(self, soldier: dict) -> bool:
+        """In camp: their page, and True. Not in camp: they have just arrived."""
         if SoldierService().open_visit(soldier['id']):
             self.show_soldier_detail(soldier['system_id'])
-        else:
-            self.show_arrival(soldier)
+            return True
+        self.show_register(soldier)
+        return False
+
+    def open_scan(self):
+        ScanBox(self)
 
     def open_code(self, text: str) -> str:
         """Do the likely next step for a scan or typed text. Returns a problem, or ''."""
         soldier = SoldierService().find(text)
         if soldier:
-            self.open_soldier(soldier)
+            if self.open_soldier(soldier):
+                self.notify(f"{soldier['rank']} {soldier['name']} is in camp, so this is their page.", seconds=5)
         elif 'TC-' in text.upper():
             return f"No record for {text.upper()}."
         elif re.search(r'\d', text):
@@ -339,8 +364,9 @@ class AppWindow(ctk.CTk):
     def notify(self, text: str, *actions, seconds=15):
         """Strip at the bottom that needs no answer. actions: (text, command)."""
         self._hide_notice()
+        # Over the bottom of the screen, so nothing moves when it comes and goes
         self._notice = ctk.CTkFrame(self, fg_color=COLORS['bar'], corner_radius=0, height=48)
-        self._notice.pack(side='bottom', fill='x', before=self._content)
+        self._notice.place(relx=0, rely=1, relwidth=1, anchor='sw')
         self._notice.pack_propagate(False)
         make_label(self._notice, text, color=COLORS['bar_text']).pack(side='left', padx=(28, 16))
 
@@ -383,3 +409,32 @@ class AppWindow(ctk.CTk):
             self.notify(f"{who} {msg}.", ("Undo", undo), ("Change time or travel", details))
         else:
             self.notify(msg)
+
+
+class ScanBox(ModalDialog):
+    """Scan a label or type an Army No, from any screen. A full label opens by itself."""
+
+    def __init__(self, ctrl):
+        super().__init__(ctrl, "Scan")
+        self.ctrl = ctrl
+        make_label(self, "Scan a label or type an Army No", size=16, bold=True).pack(anchor='w', padx=28, pady=(22, 6))
+        self.code = make_entry(self, width=320)
+        self.code.pack(anchor='w', padx=28)
+        self.code.bind('<KeyRelease>', self._on_key)
+        self.problem = make_label(self, "", size=14, color=COLORS['red'])
+        self.problem.pack(anchor='w', padx=28, pady=(4, 20))
+        self._fit()
+        self.code.focus_set()
+
+    def _on_key(self, event):
+        scan_key(self.code, event, self._open)
+
+    def _open(self):
+        if self.winfo_exists():
+            problem = self.ctrl.open_code(self.code.get().strip())
+            if problem:             # stays open, ready for the next scan
+                self.problem.configure(text=problem)
+                self.code.delete(0, 'end')
+                return
+            self._focus_after = None        # the screen it opened has the keyboard now
+            self.destroy()

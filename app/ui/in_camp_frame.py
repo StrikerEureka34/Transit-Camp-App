@@ -10,11 +10,10 @@ from app.services.report_service import in_camp_pages
 from app.services.soldier_service import SoldierService, bed_key, building_of, rank_group
 from app.ui.coming_frame import coming_summary
 from app.ui.components.styled_widgets import (
-    Table, make_button, make_entry, make_label, make_link, make_option_menu, make_title)
+    Table, TickMenu, make_button, scan_key, make_entry, make_label, make_link, make_title)
 from app.ui.report_frame import open_pdf
 from app.utils.helpers import parse_date, short_date
 
-EVERYONE = "Everyone"
 GROUPS = ('Officers', 'JCOs', 'Other ranks')
 
 
@@ -31,17 +30,19 @@ def expected_cell(visit: dict):
 
 
 def camp_filters(buildings: list[dict]) -> dict:
-    """{choice in the Show box: test for a visit}"""
+    """{kind: {choice in the Show box: test for a visit}}"""
     return {
-        EVERYONE: lambda v: True,
-        **{d: lambda v, d=d: v['direction'] == d for d in DIRECTIONS},
-        "Overdue": lambda v: (v['late'] or 0) > 0,
-        "Due today": lambda v: v['late'] == 0,
-        "No bed": lambda v: not bed_key(v['bed_no']),
-        "Sharing a bed": lambda v: v['shared'],
-        **{g: lambda v, g=g: rank_group(v['rank']) == g for g in GROUPS},
-        **{f"In {b['name']}": lambda v, name=b['name'].upper(): building_of(v['bed_no']) == name for b in buildings},
+        "Register": {d: lambda v, d=d: v['direction'] == d for d in DIRECTIONS},
+        "Leaving": {"Overdue": lambda v: (v['late'] or 0) > 0, "Due today": lambda v: v['late'] == 0},
+        "Rank": {g: lambda v, g=g: rank_group(v['rank']) == g for g in GROUPS},
+        "Bed": {"No bed": lambda v: not bed_key(v['bed_no']), "Sharing a bed": lambda v: v['shared'],
+                **{f"In {b['name']}": lambda v, name=b['name'].upper(): building_of(v['bed_no']) == name for b in buildings}},
     }
+
+
+def apply_filters(items, filters: dict, ticked: dict) -> list:
+    """Within a kind an item matches any ticked choice; across kinds it must match every kind with a tick."""
+    return [x for x in items if all(any(filters[kind][c](x) for c in picks) for kind, picks in ticked.items())]
 
 
 def seniority(rank: str) -> int | None:
@@ -94,8 +95,7 @@ class InCampFrame(ctk.CTkFrame):
         show.pack(side='right', anchor='n', padx=(0, 20))
         self.show_label = make_label(show, "Show", size=14, bold=True)
         self.show_label.pack(anchor='w')
-        self.showing = ctk.StringVar(value=EVERYONE)
-        self.show_menu = make_option_menu(show, [], self.showing, 170, command=self._filter)
+        self.show_menu = TickMenu(show, 210, command=self._filter)
         self.show_menu.pack(anchor='w', pady=(2, 0))
 
         self.table = Table(self, [("Bed", 17), ("Rank", 8), ("Name", 25), ("Unit", 15), ("Arrived", 14),
@@ -105,11 +105,7 @@ class InCampFrame(ctk.CTkFrame):
         self.table.pack(fill='both', expand=True, pady=(8, 0))
 
     def _on_key(self, event):
-        """Open on Enter, or as soon as a full label is in the box: a USB reader types
-        like a keyboard, and many do not send Enter."""
-        text = self.code.get().strip()
-        if re.search(r'TC-\d{6}-\d{5}$', text, re.IGNORECASE) or (text and event.keysym == 'Return'):
-            self.open_code()
+        scan_key(self.code, event, self.open_code)
 
     def open_code(self):
         text = self.code.get().strip()
@@ -123,9 +119,8 @@ class InCampFrame(ctk.CTkFrame):
 
     def _print(self):
         """What is on the screen: the same people in the same order."""
-        choice = self.showing.get()
         open_pdf(self.ctrl, in_camp_pages([row['visit'] for row in self.table.in_order()],
-                                          '' if choice == EVERYONE else choice), "In camp")
+                                          self.show_menu.names()), "In camp")
 
     def refresh(self):
         svc = SoldierService()
@@ -135,11 +130,10 @@ class InCampFrame(ctk.CTkFrame):
         self.free.configure(text=free_beds(beds))
         self.coming.configure(text=coming_summary(svc.bookings()))
         filters = camp_filters(beds['buildings'])
-        self.show_menu.menu.configure(values=list(filters))
-        if self.showing.get() not in filters:       # that building was removed
-            self.showing.set(EVERYONE)
-        shown = [v for v in visits if filters[self.showing.get()](v)]
-        self.show_label.configure(text="Show" if self.showing.get() == EVERYONE else f"Show ({len(shown)} of {len(visits)})")
+        self.show_menu.set_kinds({kind: list(choices) for kind, choices in filters.items()})   # drops a removed building
+        ticked = self.show_menu.ticked()
+        shown = apply_filters(visits, filters, ticked)
+        self.show_label.configure(text=f"Show ({len(shown)} of {len(visits)})" if ticked else "Show")
         self.problem.configure(text="")
         self.table.show([{
             'cells': [(v['bed_no'], COLORS['amber']) if v['shared']

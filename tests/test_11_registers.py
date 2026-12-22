@@ -194,7 +194,7 @@ class Screens(UITest):
         self.login()
         self.app.open_code('1234567A')
         self.pump()
-        f = self.app.frames['arrival'].fields
+        f = self.app.frames['register'].visit
         self.assertEqual((f.direction.get(), f.move_type.get()), ('Up', 'Leave'))
 
     def test_edit_visit_shows_and_saves_the_new_boxes(self):
@@ -283,11 +283,11 @@ class ToEnter(UITest):
         self.svc.register_soldier(soldier(army_no='2222222B', name='Up Man', direction='Up'))
         self.login()
         home = self.frame('home')
-        for choice, names in (('Down', ['Down Man']), ('Up', ['Up Man'])):
-            home.showing.set(choice)
+        for choices, names in ((['Down'], ['Down Man']), (['Up'], ['Up Man']), (['Down', 'Up'], ['Down Man', 'Up Man'])):
+            home.show_menu.set_ticked({'Register': set(choices)})
             home._filter()
             self.pump()
-            self.assertEqual([r['visit']['name'] for r in home.table.rows], names)
+            self.assertEqual(sorted(r['visit']['name'] for r in home.table.rows), names)
 
     def test_the_row_buttons_fit_in_a_small_window(self):
         self.svc.register_soldier(soldier(army_no='15123456K', direction='Down', came_by='Civ Flight',

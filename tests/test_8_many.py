@@ -6,10 +6,13 @@ import unittest
 from datetime import date, timedelta
 from unittest.mock import patch
 
+import customtkinter as ctk
+
 from tests import config, fresh_app, soldier
 from tests.ui import UITest
 from app.config import BUILDINGS
 from app.services import report_service as rs
+from app.ui.in_camp_frame import apply_filters, camp_filters
 from app.ui.app_window import AppWindow
 from app.ui.components.styled_widgets import Pager
 
@@ -252,10 +255,29 @@ class SortAndFilter(UITest):
         label.event_generate('<Button-1>')
         self.pump()
 
-    def choose(self, frame, choice):
-        frame.showing.set(choice)
+    def choose(self, frame, *choices):
+        """Tick these choices in the Show box and untick the rest. None means everyone."""
+        menu = frame.show_menu
+        menu.set_ticked({kind: {c for c in names if c in choices} for kind, names in menu.kinds.items()})
         frame._filter()
         self.pump()
+
+    def test_the_rule_within_a_kind_any_across_kinds_all(self):
+        def visit(**kw):
+            return {'direction': 'Down', 'late': None, 'rank': 'Sep', 'bed_no': '', 'shared': False, **kw}
+        people = {'down late': visit(late=2), 'down': visit(), 'up late': visit(direction='Up', late=1),
+                  'up': visit(direction='Up')}
+        filters = camp_filters([])
+
+        def names(*ticked):
+            picks = {kind: {c for c in choices if c in ticked} for kind, choices in filters.items()}
+            return sorted(name for name, v in people.items()
+                          if v in apply_filters(people.values(), filters, {k: c for k, c in picks.items() if c}))
+        self.assertEqual(names(), sorted(people))
+        self.assertEqual(names('Down'), ['down', 'down late'])
+        self.assertEqual(names('Down', 'Up'), sorted(people))
+        self.assertEqual(names('Down', 'Overdue'), ['down late'])
+        self.assertEqual(names('Up', 'Overdue', 'Due today'), ['up late'])
 
     def test_every_column_sorts_both_ways_and_back(self):
         usual = self.shown(self.home)
@@ -273,32 +295,68 @@ class SortAndFilter(UITest):
             self.assertEqual(got, [up, down, usual], title)
 
     def test_filters_and_count(self):
-        for choice, names in (('Overdue', 'Asha Ekta'), ('Due today', 'Bala'), ('No bed', 'Dev'),
-                              ('Sharing a bed', 'Chand Farid'), ('Officers', 'Bala'), ('JCOs', 'Chand'),
-                              ('Other ranks', 'Asha Dev Ekta Farid'), ('In Barrack A', 'Asha Chand Farid'),
-                              ('In JCO barrack', '')):
-            self.choose(self.home, choice)
-            self.assertEqual(sorted(self.shown(self.home).split()), names.split(), choice)
+        for choices, names in ((('Overdue',), 'Asha Ekta'), (('Due today',), 'Bala'), (('No bed',), 'Dev'),
+                              (('Sharing a bed',), 'Chand Farid'), (('Officers',), 'Bala'), (('JCOs',), 'Chand'),
+                              (('Other ranks',), 'Asha Dev Ekta Farid'), (('In Barrack A',), 'Asha Chand Farid'),
+                              (('In JCO barrack',), ''), (('Down',), ''),
+                              (('Officers', 'JCOs'), 'Bala Chand'), (('Overdue', 'Due today'), 'Asha Bala Ekta'),
+                              (('Overdue', 'Other ranks'), 'Asha Ekta'), (('Overdue', 'Officers'), ''),
+                              (('Other ranks', 'In Barrack A', 'No bed'), 'Asha Dev Farid')):
+            self.choose(self.home, *choices)
+            self.assertEqual(sorted(self.shown(self.home).split()), names.split(), choices)
             self.assertIn(f"Show ({len(names.split())} of 6)", self.texts(self.home))
             self.assertIn('6 people, 2 overdue, 1 due today, 2 sharing a bed.', self.texts(self.home))
-        self.choose(self.home, 'Everyone')
+            text, full = self.home.show_menu.button.cget('text'), self.home.show_menu.names()
+            self.assertTrue(text == full or text.endswith('...') and full.startswith(text[:-3]), (text, full))
+        self.choose(self.home)
         self.assertIn('Show', self.texts(self.home))
+        self.assertEqual(self.home.show_menu.button.cget('text'), 'Everyone')
 
-    def test_filter_on_a_removed_building_goes_back_to_everyone(self):
-        self.choose(self.home, 'In JCO barrack')
+    def test_a_removed_building_loses_its_tick(self):
+        self.choose(self.home, 'In JCO barrack', 'Overdue')
         self.svc.remove_building('JCO barrack')
         self.app.refresh()
-        self.assertEqual(self.home.showing.get(), 'Everyone')
+        self.assertEqual(self.home.show_menu.ticked(), {'Leaving': {'Overdue'}})
+        self.assertEqual(self.shown(self.home), 'Asha Ekta')
+
+    def test_the_list_stays_open_while_ticking_and_closes_on_escape_or_a_click_outside(self):
+        menu = self.home.show_menu
+        menu.button.invoke()
+        self.pump()
+        self.assertTrue(self.visible(menu.panel, self.app))
+        self.assertTrue(self.visible(menu.panel, self.app))
+        for name in ('Overdue', 'Officers'):
+            next(w for w in self.walk(menu.panel) if isinstance(w, ctk.CTkCheckBox) and w.cget('text') == name).toggle()
+            self.pump()
+            self.assertTrue(self.visible(menu.panel, self.app), name)
+        self.assertEqual(menu.ticked(), {'Leaving': {'Overdue'}, 'Rank': {'Officers'}})
+        self.assertEqual(menu.button.cget('text'), 'Overdue, Officers')
+        self.assertEqual(self.shown(self.home), '')
+        self.key(self.app, '<Escape>')
+        self.assertFalse(self.visible(menu.panel, self.app))
+        menu.button.invoke()
+        self.pump()
+        self.assertTrue(self.visible(menu.panel, self.app))
+        self.click(menu.panel, 'Clear')
+        self.assertTrue(self.visible(menu.panel, self.app))
+        self.assertEqual(menu.ticked(), {})
         self.assertEqual(len(self.shown(self.home).split()), 6)
+        self.home.summary.event_generate('<Button-1>')
+        self.pump()
+        self.assertFalse(self.visible(menu.panel, self.app))
+        menu.button.invoke()
+        menu.button.invoke()
+        self.pump()
+        self.assertFalse(self.visible(menu.panel, self.app))
 
     def test_the_print_matches_the_screen(self):
-        self.choose(self.home, 'Overdue')
+        self.choose(self.home, 'Overdue', 'Other ranks')
         self.head(self.home, 'Name')
         self.head(self.home, 'Name')
         written = []
         with patch.object(rs._Pages, 'text', lambda self, x, text, *a, **k: written.append(str(text))):
             self.click(self.home, 'Print this list')
-        self.assertIn('Overdue: 2', written)
+        self.assertIn('Overdue, Other ranks: 2', written)
         self.assertLess(written.index('Ekta'), written.index('Asha'))
         self.assertNotIn('Bala', written)
 
@@ -327,9 +385,11 @@ class SortAndFilter(UITest):
         search = self.frame('search')
         self.head(search, 'Now')
         self.assertEqual(self.shown(search), 'Farid Chand Asha Bala Ekta Dev Gone Long Gone')
-        for choice, count in (('In camp now', 6), ('Left', 2), ('Officers', 1), ('JCOs', 1), ('Other ranks', 6), ('Everyone', 8)):
-            self.choose(search, choice)
-            self.assertIn(f'{count} found.', self.texts(search), choice)
+        for choices, count in ((('In camp now',), 6), (('Left',), 2), (('Officers',), 1), (('JCOs',), 1),
+                               (('Other ranks',), 6), (('In camp now', 'Left'), 8), (('Left', 'Other ranks'), 2),
+                               (('In camp now', 'Officers', 'JCOs'), 2), ((), 8)):
+            self.choose(search, *choices)
+            self.assertIn(f'{count} found.', self.texts(search), choices)
         self.choose(search, 'Left')
         with patch('app.services.export_service.ExportService.export_zip', return_value='x.zip') as export:
             self.click(search, 'Export these')
