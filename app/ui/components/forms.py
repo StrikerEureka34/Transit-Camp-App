@@ -6,7 +6,7 @@ import customtkinter as ctk
 from app.config import COLORS, DISPATCH_MODES, RANKS
 from app.services.soldier_service import SoldierService, bed_key, rank_group, suggest_bed
 from app.ui.components.styled_widgets import (
-    DateBox, ModalDialog, add_field, make_button, make_combo, make_entry, make_label, make_option_menu)
+    ConfirmDialog, DateBox, ModalDialog, add_field, make_button, make_combo, make_entry, make_label, make_option_menu)
 from app.utils.helpers import get_date_str, get_time_str
 from app.utils.validators import normalise_date
 
@@ -15,7 +15,7 @@ OTHER = "Other"     # a bed outside the listed buildings, such as a tent
 
 
 def bed_note(beds: dict, building: str, bed: str, rank: str) -> tuple[str, str]:
-    """(text, color) to show under the bed box. It informs; it never stops a save."""
+    """(text, color) to show under the bed box. Only a bed someone else has stops a save: see bed_taken."""
     b = next((b for b in beds['buildings'] if b['name'] == building), None)
     bed = bed.strip()
     if not bed:
@@ -167,6 +167,45 @@ class VisitFields(ctk.CTkFrame):
         return {**data, 'bed_no': bed}
 
 
+def bed_taken(ctrl, fields: 'VisitFields', save, visit_id: int | None = None) -> bool:
+    """If someone else in camp has the chosen bed, ask what to do and return True.
+    save() runs again after a choice."""
+    values = fields.values()
+    svc = SoldierService()
+    holder = None if values.get('despatch_date') else svc.bed_holder(values['bed_no'], visit_id)
+    if not holder:
+        return False
+    who = f"{holder['rank']} {holder['name']}"
+    beds, chosen = svc.beds(visit_id), fields.building.get()
+    free = next((b['free'] for b in beds['buildings'] if b['name'] == chosen), [])
+    building, bed = (chosen, free[0]) if free else suggest_bed(beds, fields.rank)
+
+    def other_bed():
+        fields._put_bed(building, bed)
+        save()
+
+    def they_left():
+        svc.mark_left(holder['id'], ctrl.auth.user_id, ctrl.auth.username)
+        save()
+    choices = [(f"Use {building}-{bed}", other_bed)] if bed else []
+    Choose(ctrl, "Bed taken", f"{holder['bed_no']} is taken by {who}.",
+           choices + [(f"Mark {who} as left, and use this bed", they_left)])
+    return True
+
+
+class Choose(ModalDialog):
+    """A question with several answers, one button each, and Cancel."""
+
+    def __init__(self, parent, title, message, choices):
+        super().__init__(parent, title)
+        make_label(self, message, size=16, wraplength=440).pack(anchor='w', padx=28, pady=(24, 14))
+        for i, (text, action) in enumerate(choices):
+            make_button(self, text, lambda a=action: (self.destroy(), a()), main=i == 0,
+                        width=400).pack(anchor='w', padx=28, pady=(0, 8))
+        make_button(self, "Cancel", self.destroy, width=400).pack(anchor='w', padx=28, pady=(0, 24))
+        self._fit()
+
+
 class DetailFields(ctk.CTkFrame):
     """Army No, rank, name and contact details."""
 
@@ -212,6 +251,7 @@ class _EditDialog(ModalDialog):
         row.pack(anchor='w', padx=28, pady=(6, 24))
         make_button(row, "Save", self._save, main=True).pack(side='left', padx=(0, 10))
         make_button(row, "Cancel", self.destroy).pack(side='left')
+        self.buttons = row
         self._fit()
 
     def _save(self):
@@ -231,11 +271,35 @@ class EditVisit(_EditDialog):
         self.visit = visit
         super().__init__(ctrl, "Edit visit", who, on_saved)
 
+        if ctrl.auth.is_admin:
+            make_button(self.buttons, "Delete visit", self._delete).pack(side='left', padx=(40, 0))
+            self._fit()
+
     def make_fields(self):
         return VisitFields(self, self.visit, on_enter=self._save)
 
+    def _save(self, checked=False):
+        if checked or not bed_taken(self.ctrl, self.fields, lambda: self._save(True), self.visit['id']):
+            super()._save()
+
     def save(self, values, *user):
         return SoldierService().update_visit(self.visit['id'], values, *user)
+
+    def _delete(self):
+        svc = SoldierService()
+        only = len(svc.get_visits(self.visit['soldier_id'])) == 1
+
+        def delete():
+            gone = svc.delete_visit(self.visit['id'], self.ctrl.auth.user_id, self.ctrl.auth.username)
+            self.destroy()
+            if gone:
+                self.ctrl.forget_soldier()
+            else:
+                self.on_saved()
+        ConfirmDialog(self, "Delete visit", "Only for a mistake, such as someone registered twice. "
+                      "The visit goes from the lists and the reports."
+                      + (" It is their only visit, so their record is removed too." if only else ""),
+                      delete, yes="Delete", no="Keep it")
 
 
 class EditDetails(_EditDialog):

@@ -11,29 +11,29 @@ class AccessRules(unittest.TestCase):
     def setUp(self):
         self.auth, _ = fresh_app()
         self.admin_id = self.auth.user_id
-        self.auth.create_user('clerk', 'secret1', 'operator')
+        self.auth.create_user('clerk', 'secret-11', 'operator')
         self.clerk_id = next(u['id'] for u in self.auth.get_all_users() if u['username'] == 'clerk')
 
     def test_operator_cannot_manage_users(self):
-        self.auth.login('clerk', 'secret1')
-        self.assertFalse(self.auth.create_user('boss', 'secret1', 'admin')[0])
-        self.assertFalse(self.auth.change_password(self.admin_id, 'hacked1')[0])
+        self.auth.login('clerk', 'secret-11')
+        self.assertFalse(self.auth.create_user('boss', 'secret-11', 'admin')[0])
+        self.assertFalse(self.auth.change_password(self.admin_id, 'hacked-11')[0])
         self.assertFalse(self.auth.toggle_user(self.admin_id, False)[0])
         self.assertTrue(self.auth.login(config.DEFAULT_ADMIN_USER, config.DEFAULT_ADMIN_PASS)[0])
 
     def test_nobody_logged_in_cannot_manage_users(self):
         self.auth.logout()
-        self.assertFalse(self.auth.create_user('boss', 'secret1', 'admin')[0])
+        self.assertFalse(self.auth.create_user('boss', 'secret-11', 'admin')[0])
 
     def test_anyone_can_change_their_own_password(self):
-        self.auth.login('clerk', 'secret1')
-        self.assertTrue(self.auth.change_password(self.clerk_id, 'secret2')[0])
-        self.assertTrue(self.auth.login('clerk', 'secret2')[0])
+        self.auth.login('clerk', 'secret-11')
+        self.assertTrue(self.auth.change_password(self.clerk_id, 'secret-22')[0])
+        self.assertTrue(self.auth.login('clerk', 'secret-22')[0])
 
     def test_admin_can_disable_others_but_not_themselves(self):
         self.assertFalse(self.auth.toggle_user(self.admin_id, False)[0])
         self.assertTrue(self.auth.toggle_user(self.clerk_id, False)[0])
-        self.assertFalse(self.auth.login('clerk', 'secret1')[0])
+        self.assertFalse(self.auth.login('clerk', 'secret-11')[0])
         self.assertTrue(self.auth.toggle_user(self.clerk_id, True)[0])
 
     def test_default_password_must_be_changed_and_cannot_be_reused(self):
@@ -49,8 +49,8 @@ class AccessRules(unittest.TestCase):
 
 class AccessScreens(UITest):
     def test_operator_sees_no_admin_backup_or_export(self):
-        self.auth.create_user('clerk', 'secret1', 'operator')
-        self.login('clerk', 'secret1')
+        self.auth.create_user('clerk', 'secret-11', 'operator')
+        self.login('clerk', 'secret-11')
         self.assertEqual(self.app._current_frame, 'home')
         self.assertFalse({'admin', 'backup'} & (set(self.app.frames) | set(self.app._nav_buttons)))
         labels = [w.cget('text') for w in self.walk(self.app) if isinstance(w, ctk.CTkButton)]

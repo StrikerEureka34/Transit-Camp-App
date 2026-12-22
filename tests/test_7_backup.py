@@ -57,14 +57,15 @@ class BackupScreen(UITest):
         self.assertIn('disk full', self.notice())
         self.app._logout()
         self.login()
-        self.assertEqual((len(backup.list_backups()), self.notice()), (1, ''))
+        self.assertEqual(len(backup.list_backups()), 1)
+        self.assertNotIn('backup', self.notice())
 
     def test_admin_is_reminded_after_a_week_until_a_copy_is_made(self):
         db = self.app.auth.db
         self.svc.register_soldier(soldier())
-        self.auth.create_user('clerk', 'secret1', 'operator')
+        self.auth.create_user('clerk', 'secret-11', 'operator')
         db.set_setting('usb_copy', (date.today() - timedelta(days=8)).isoformat())
-        self.login('clerk', 'secret1')
+        self.login('clerk', 'secret-11')
         self.assertEqual(self.notice(), '')
         self.app._logout()
         self.login()

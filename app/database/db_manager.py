@@ -288,6 +288,14 @@ class DatabaseManager:
             )
             self._get_conn().commit()
 
+    def delete_visit(self, visit_id: int):
+        with self._lock, self._get_conn() as conn:
+            conn.execute("DELETE FROM visits WHERE id=?", (visit_id,))
+
+    def delete_soldier(self, soldier_id: int):
+        with self._lock, self._get_conn() as conn:
+            conn.execute("DELETE FROM soldiers WHERE id=?", (soldier_id,))
+
     def get_last_visits(self) -> list[dict]:
         """The newest visit of every soldier."""
         rows = self._get_conn().execute(

@@ -2,6 +2,7 @@
 Soldier business-logic service.
 """
 import json
+import os
 import re
 from collections import Counter
 from datetime import date, datetime
@@ -108,6 +109,17 @@ class SoldierService:
                 return f"They are already in camp, since {v['reporting_date']}. Mark that visit as left first."
         return ''
 
+    def bed_holder(self, bed: str, skip_visit: int | None = None) -> dict | None:
+        """Who in camp has this bed. A place outside the listed buildings, such as a tent, is shared."""
+        if building_of(bed) not in {b['name'].upper() for b in self.buildings()}:
+            return None
+        return next((v for v in self.db.visits_with_soldiers(is_open)
+                     if v['id'] != skip_visit and bed_key(v['bed_no']) == bed_key(bed)), None)
+
+    def _bed_problem(self, visit: dict, visit_id: int | None = None) -> str:
+        holder = self.bed_holder(visit.get('bed_no') or '', visit_id) if is_open(visit) else None
+        return f"{holder['bed_no']} is taken by {holder['rank']} {holder['name']}." if holder else ''
+
     # ── Registration ──────────────────────────────────────────────────────
 
     def register_soldier(self, data: dict, user_id: int | None = None,
@@ -117,6 +129,7 @@ class SoldierService:
         problem = self._master_problem(data)
         if not problem:
             problem, visit = self._clean_visit(data)
+            problem = problem or self._bed_problem(visit)
         if problem:
             return False, problem, None
 
@@ -183,7 +196,7 @@ class SoldierService:
                   username: str = '') -> tuple[bool, str]:
         problem, visit = self._clean_visit(data)
         if not problem and is_open(visit):
-            problem = self._other_open_visit(data['soldier_id'])
+            problem = self._other_open_visit(data['soldier_id']) or self._bed_problem(visit)
         if problem:
             return False, problem
         self.db.create_visit({**visit, 'created_by': user_id})
@@ -195,7 +208,8 @@ class SoldierService:
                      user_id: int | None = None, username: str = '') -> tuple[bool, str]:
         problem, visit = self._clean_visit(data)
         if not problem and is_open(visit):
-            problem = self._other_open_visit(self.db.get_visit(visit_id)['soldier_id'], visit_id)
+            problem = (self._other_open_visit(self.db.get_visit(visit_id)['soldier_id'], visit_id)
+                       or self._bed_problem(visit, visit_id))
         if problem:
             return False, problem
         self.db.update_visit(visit_id, visit)
@@ -218,9 +232,10 @@ class SoldierService:
         """Everyone in camp now, in bed order. 'late' is days past the expected date."""
         visits = self.db.visits_with_soldiers(is_open)
         used = Counter(bed_key(v['bed_no']) for v in visits)
+        listed = {b['name'].upper() for b in self.buildings()}     # a tent may be shared
         for v in visits:
             bed = bed_key(v['bed_no'])
-            v['shared'] = bool(bed) and used[bed] > 1
+            v['shared'] = used[bed] > 1 and building_of(bed) in listed
             v['days'] = days_between(v['reporting_date'])
             v['late'] = days_between(v['expected_date'])
         order = {bed_key(f"{b['name']}-{n}"): (i, n)
@@ -247,12 +262,33 @@ class SoldierService:
         return True, f"left at {time}"
 
     def undo_left(self, visit_id: int, user_id: int | None = None, username: str = '') -> tuple[bool, str]:
-        problem = self._other_open_visit(self.db.get_visit(visit_id)['soldier_id'], visit_id)
+        v = self.db.get_visit(visit_id)
+        problem = self._other_open_visit(v['soldier_id'], visit_id)
         if problem:
             return False, problem
-        self.db.update_visit(visit_id, {'despatch_date': '', 'despatch_time': '', 'stay_duration': ''})
+        lost = self._bed_problem({**v, 'despatch_date': ''}, visit_id)      # given to someone meanwhile
+        self.db.update_visit(visit_id, {'despatch_date': '', 'despatch_time': '', 'stay_duration': '',
+                                        **({'bed_no': ''} if lost else {})})
         self.db.add_audit_log(user_id, username, 'UNDO_LEFT', f"visit_id={visit_id}")
-        return True, "is back in camp"
+        return True, f"is back in camp, but without a bed: {lost}" if lost else "is back in camp"
+
+    def delete_visit(self, visit_id: int, user_id: int | None = None, username: str = '') -> bool:
+        """For a mistake, such as someone registered twice. Gone from lists and reports.
+        Returns True when it was their only visit, so the person and their label are gone too."""
+        v = self.db.get_visit(visit_id)
+        s = self.db.get_soldier_by_id(v['soldier_id'])
+        self.db.delete_visit(visit_id)
+        gone = not self.db.get_visits_for_soldier(s['id'])
+        if gone:
+            self.db.delete_soldier(s['id'])
+            if s['qr_code_path']:
+                for path in (s['qr_code_path'], QRService.print_path(s['qr_code_path'])):
+                    if os.path.exists(path):
+                        os.remove(path)
+        # No name here: the activity log is not encrypted
+        self.db.add_audit_log(user_id, username, 'DELETE_VISIT', f"{s['system_id']}, arrived {v['reporting_date']}"
+                              + (", record removed" if gone else ""))
+        return gone
 
     # ── Buildings and beds ────────────────────────────────────────────────
     # A bed is stored on the visit as text, 'Barrack A-7', so old visits keep the name they had.

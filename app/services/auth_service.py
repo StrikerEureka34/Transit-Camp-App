@@ -77,8 +77,8 @@ class AuthService:
 
     @staticmethod
     def _password_problem(password: str) -> str:
-        if len(password) < 6:
-            return "Password must be at least 6 characters."
+        if len(password) < 8:
+            return "Password must be at least 8 characters."
         if password == DEFAULT_ADMIN_PASS:
             return "Please choose a password other than the default one."
         return ''

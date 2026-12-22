@@ -38,7 +38,7 @@ class AdminFrame(ctk.CTkFrame):
         row = ctk.CTkFrame(tab, fg_color='transparent')
         row.pack(anchor='w', pady=(10, 14))
         self.new_username = add_field(row, "New username", make_entry)
-        self.new_password = add_field(row, "Password", lambda p: make_entry(p, show='●'), "At least 6 characters")
+        self.new_password = add_field(row, "Password", lambda p: make_entry(p, show='●'), "At least 8 characters")
         self.new_role = ctk.StringVar(value='operator')
         add_field(row, "Role", lambda p: make_option_menu(p, ['operator', 'admin'], self.new_role, 140))
         make_button(row, "Add user", self._create_user, main=True, height=42).pack(side='left', anchor='n', pady=(30, 0))
@@ -68,7 +68,7 @@ class AdminFrame(ctk.CTkFrame):
         make_label(dialog, f"New password for {user['username']}", bold=True).pack(anchor='w', padx=28, pady=(24, 4))
         entry = make_entry(dialog, 300, show='●')
         entry.pack(padx=28)
-        problem = make_label(dialog, "At least 6 characters", size=13, color=COLORS['quiet'])
+        problem = make_label(dialog, "At least 8 characters", size=13, color=COLORS['quiet'])
         problem.pack(anchor='w', padx=28)
 
         def save():

@@ -138,15 +138,15 @@ class RecordScreens(UITest):
 
     # ── Beds ──────────────────────────────────────────────────────────────
 
-    def test_bed_notes_inform_but_never_block(self):
+    def test_bed_note_says_who_has_the_bed_and_saving_asks_first(self):
         form = self.frame('register')
         form.visit._put_bed('Barrack A', '1')
         self.assertIn('Taken by Sep Man A. Bed 3 is free.', self.texts(form))
         self.fill(form.details, army_no='111C', name='Man C')
         form.save()
         self.pump()
-        self.assertEqual([v['bed_no'] for v in self.svc.in_camp()], ['Barrack A-1', 'Barrack A-1', 'Barrack A-2'])
-        self.assertIn('3 people, 2 sharing a bed.', self.texts(self.app.frames['home']))
+        self.assertEqual(len(self.popups()), 1)
+        self.assertEqual([v['bed_no'] for v in self.svc.in_camp()], ['Barrack A-1', 'Barrack A-2'])
 
     def test_suggested_bed_follows_free_beds_and_rank_unless_it_was_changed(self):
         form = self.frame('register')

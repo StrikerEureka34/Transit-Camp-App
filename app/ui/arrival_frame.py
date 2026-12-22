@@ -5,7 +5,7 @@ import customtkinter as ctk
 
 from app.config import COLORS
 from app.services.soldier_service import SoldierService
-from app.ui.components.forms import EditDetails, VisitFields
+from app.ui.components.forms import EditDetails, VisitFields, bed_taken
 from app.ui.components.styled_widgets import ScrollPage, make_button, make_label, make_link, make_title
 from app.utils.helpers import short_date
 
@@ -59,7 +59,9 @@ class ArrivalFrame(ctk.CTkFrame):
             self._show_soldier()
         EditDetails(self.ctrl, self.soldier, saved)
 
-    def save(self):
+    def save(self, checked=False):
+        if not checked and bed_taken(self.ctrl, self.fields, lambda: self.save(True)):
+            return
         s, values = self.soldier, self.fields.values()
         try:
             ok, msg = SoldierService().add_visit({**values, 'soldier_id': s['id']},

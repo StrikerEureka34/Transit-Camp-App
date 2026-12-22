@@ -56,7 +56,7 @@ class NewPasswordFrame(_CentredForm):
     def __init__(self, parent, auth_service, on_done):
         self.auth, self.on_done = auth_service, on_done
         super().__init__(parent, "Choose a password", f"Your username is {auth_service.username}. "
-                         "Use at least 6 characters, and write it down: it cannot be recovered.",
+                         "Use at least 8 characters, and write it down: it cannot be recovered.",
                          [("New password", "●"), ("Type it again", "●")], "Save and continue", self._save)
         self.first, self.second = self.boxes
 

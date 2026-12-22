@@ -92,8 +92,8 @@ class DailyReport(unittest.TestCase):
 
 class ReportScreen(UITest):
     def test_opens_on_today_for_an_operator_and_makes_a_pdf(self):
-        self.auth.create_user('clerk', 'secret1', 'operator')
-        self.login('clerk', 'secret1')
+        self.auth.create_user('clerk', 'secret-11', 'operator')
+        self.login('clerk', 'secret-11')
         report = self.frame('report')
         self.assertEqual(report.day, date.today())
         self.click(report, '<')

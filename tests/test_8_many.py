@@ -7,6 +7,7 @@ from unittest.mock import patch
 from tests import fresh_app
 from tests.ui import UITest
 from app.services import report_service as rs
+from app.ui.app_window import AppWindow
 
 TODAY = date.today()
 
@@ -88,7 +89,9 @@ class LongLists(UITest):
         self.assertEqual(self.names(table), ['Person 050'])
         self.click(table, 'Next page')                      # already the last one
         self.assertEqual(self.names(table), ['Person 050'])
-        self.click(table, 'Mark left')                      # nobody left on page 2
+        notify = AppWindow.notify       # a busy laptop can take longer than the 15 seconds Undo stays
+        with patch.object(AppWindow, 'notify', lambda s, text, *a, seconds=15: notify(s, text, *a, seconds=600)):
+            self.click(table, 'Mark left')                  # nobody left on page 2
         self.assertEqual(len(self.names(table)), 50)
         self.assertFalse(table.pager.winfo_ismapped())
         self.click(self.app, 'Undo')

@@ -110,9 +110,10 @@ class Beds(CampTest):
         self.svc.mark_left(one['id'])
         self.assertEqual(self.suggest(), ('Barrack A', '1'))
 
-    def test_a_bed_can_be_shared_but_is_flagged(self):
+    def test_a_bed_shared_in_records_from_before_is_flagged(self):
         self.arrive('1A', bed_no='Barrack A-5')
-        self.arrive('2B', bed_no='Barrack A-05')
+        self.svc.db.create_soldier({'army_no': '2B', 'rank': 'Sep', 'name': 'Old Record'},     # before version 1.2
+                                   {'reporting_date': day(-2), 'reporting_time': '08:00', 'bed_no': 'Barrack A-05'})
         self.arrive('3C', bed_no='Barrack B-5')
         self.arrive('4D')
         self.arrive('5E')

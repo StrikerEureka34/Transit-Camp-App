@@ -6,7 +6,7 @@ import customtkinter as ctk
 from app.config import COLORS
 from app.services.qr_service import QRService
 from app.services.soldier_service import SoldierService
-from app.ui.components.forms import DetailFields, VisitFields
+from app.ui.components.forms import DetailFields, VisitFields, bed_taken
 from app.ui.components.qr_print_dialog import QRPrintDialog
 from app.ui.components.styled_widgets import (
     ConfirmDialog, MessageBox, ScrollPage, make_button, make_label, make_title)
@@ -43,7 +43,9 @@ class RegisterFrame(ctk.CTkFrame):
                             else "Only Army No, rank and name are needed.")
         self.details.boxes['name' if army_no else 'army_no'].focus_set()
 
-    def save(self):
+    def save(self, checked=False):
+        if not checked and bed_taken(self.ctrl, self.visit, lambda: self.save(True)):
+            return
         svc, data = SoldierService(), {**self.details.values(), **self.visit.values()}
         try:
             ok, msg, system_id = svc.register_soldier(data, self.ctrl.auth.user_id, self.ctrl.auth.username)

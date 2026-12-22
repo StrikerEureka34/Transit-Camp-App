@@ -116,6 +116,19 @@ class AppWindow(ctk.CTk):
         if self.auth.is_admin and days >= 7:
             self.notify(f"No backup has been copied to a USB drive for {days} days.",
                         ("Copy now", self.frames['backup'].copy_to_usb), seconds=60)
+        elif first and self.auth.is_admin and sum(u['role'] == 'admin' and u['is_active']
+                                                  for u in self.auth.db.get_all_users()) < 2:
+            self.notify("You are the only admin. Add another, in case your password is forgotten.",
+                        ("Add an admin", self._show_users), seconds=60)
+
+    def _show_users(self):
+        self.show_frame('admin')
+        self.frames['admin'].tabs.set("  Users  ")
+
+    def forget_soldier(self):
+        """Their record is gone: leave their page, and do not come back to it."""
+        self._nav_history.clear()
+        self._switch_to('home')
 
     def _show_beds(self):
         self.show_frame('admin')
