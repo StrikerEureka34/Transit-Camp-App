@@ -65,10 +65,19 @@ class DemoPeople(unittest.TestCase):
         _, svc = fresh_app()
         fill(svc, 2, bed_no='Barrack A-1')
         before = svc.get_all(), svc.in_camp()
-        self.assertEqual([demo_data.add(), demo_data.add()], [5, 0])
-        self.assertEqual(len(svc.in_camp()), 6)
+        self.assertEqual([demo_data.add(), demo_data.add()], [10, 0])
+        self.assertEqual(len(svc.in_camp()), 9)
         self.assertEqual(sum(v['shared'] for v in svc.in_camp()), 2)
-        self.assertEqual(demo_data.remove(), 5)
+        demo = [s for s in svc.get_all() if s['army_no'].startswith('DEMO')]
+        self.assertEqual({v['direction'] for v in svc.db.visits_with_soldiers(lambda v: True)} - {''}, {'Down', 'Up'})
+        for direction in ('Down', 'Up'):
+            self.assertTrue(svc.to_enter(direction), direction)
+        self.assertIn('Departure', [v['part'] for v in svc.to_enter()])
+        self.assertTrue(any(s['check_note'] for s in demo))
+        self.assertTrue(all(s['unit'] and s['fmn'] for s in demo))
+        today = f'{TODAY:%d-%m-%Y}'
+        self.assertTrue(any(v['despatch_date'] == today and v['mode_of_dispatch'] for v in svc.whereabouts().values()))
+        self.assertEqual(demo_data.remove(), 10)
         self.assertEqual((svc.get_all(), svc.in_camp()), before)
 
 
