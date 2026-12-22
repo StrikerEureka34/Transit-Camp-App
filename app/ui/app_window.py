@@ -223,8 +223,12 @@ class AppWindow(ctk.CTk):
         self._view_button = self._bar_button(bar, self._other_view(), self._switch_view)
         self._view_button.pack(side='right')
 
+        # The message strip's own room: it moves nothing and covers nothing when it comes and goes
+        self._notice_room = ctk.CTkFrame(self, fg_color='transparent', corner_radius=0, height=48)
+        self._notice_room.pack(side='bottom', fill='x')
+        self._notice_room.pack_propagate(False)
         self._content = ctk.CTkFrame(self, fg_color='transparent')
-        self._content.pack(fill='both', expand=True, padx=28, pady=18)
+        self._content.pack(fill='both', expand=True, padx=28, pady=(18, 0))
 
         screens = [('home', "In camp", InCampFrame), ('register', "Register", RegisterFrame),
                    ('to_enter', "To enter", ToEnterFrame), ('search', "Search", SearchFrame), ('report', "Daily report", ReportFrame)]
@@ -283,6 +287,8 @@ class AppWindow(ctk.CTk):
         self._switch_to(name)
 
     def go_back(self):
+        if self._switching:         # Back waits for a screen change to finish, as other clicks do
+            return
         self._switch_to(self._nav_history.pop() if self._nav_history else 'home')
 
     def _switch_to(self, name: str):
@@ -299,11 +305,11 @@ class AppWindow(ctk.CTk):
             try:
                 self.refresh()
                 self.update()
-            finally:
+            finally:                    # swapped in even if it failed to fill in, so nothing is stuck
                 self._switching = False
-            old.pack_forget()
-            new.place_forget()
-            new.pack(fill='both', expand=True)
+                old.pack_forget()
+                new.place_forget()
+                new.pack(fill='both', expand=True)
         if name in self._nav_buttons:       # a soldier's page keeps the menu item it was opened from
             for key, button in self._nav_buttons.items():
                 here = key == name
@@ -364,9 +370,8 @@ class AppWindow(ctk.CTk):
     def notify(self, text: str, *actions, seconds=15):
         """Strip at the bottom that needs no answer. actions: (text, command)."""
         self._hide_notice()
-        # Over the bottom of the screen, so nothing moves when it comes and goes
-        self._notice = ctk.CTkFrame(self, fg_color=COLORS['bar'], corner_radius=0, height=48)
-        self._notice.place(relx=0, rely=1, relwidth=1, anchor='sw')
+        self._notice = ctk.CTkFrame(self._notice_room, fg_color=COLORS['bar'], corner_radius=0)
+        self._notice.place(x=0, y=0, relwidth=1, relheight=1)
         self._notice.pack_propagate(False)
         make_label(self._notice, text, color=COLORS['bar_text']).pack(side='left', padx=(28, 16))
 

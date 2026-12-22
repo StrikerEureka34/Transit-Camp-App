@@ -160,13 +160,13 @@ class Screens(UITest):
         r.visit.direction.set('Up')
         r.visit.came_by.set('CF')
         r.visit.move_type.set('Leave')
+        self.assertIn('Down', self.texts(r))        # the switch is on the screen
         r.save()
         self.pump()
         s = self.svc.find('1234567A')
         v = self.svc.get_visits(s['id'])[0]
         self.assertEqual((s['unit'], s['fmn'], v['direction'], v['came_by'], v['move_type']),
                          ('5 GR', '7 Div', 'Up', 'CF', 'Leave'))
-        self.assertIn('Down', self.texts(r))        # the switch is on the screen
 
     def test_the_choices_follow_down_or_up_as_on_the_paper_registers(self):
         self.login()

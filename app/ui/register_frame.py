@@ -87,9 +87,32 @@ class RegisterFrame(ctk.CTkFrame):
         self.found.pack(anchor='w', pady=(0, 10), after=self.note)
 
     def open_record(self, s: dict):
-        """Someone on record arrives again, after a scan or New arrival: a fresh form, filled in."""
+        """Someone on record arrives again, after a scan or New arrival: the form, filled in from their record.
+        A form already started for them stays as it is; one started for someone else is put aside."""
+        if self.existing and self.existing['id'] == s['id']:
+            return
+        if self._typed():
+            self.ctrl.notify("The form you were filling in was cleared.", ("Bring it back", self._put_aside()))
         self.clear()
         self._fill(s)
+
+    def _put_aside(self):
+        """What is in the form now, and a way to bring it back."""
+        values, existing, booking = {**self.details.values(), **self.visit.values()}, self.existing, self.booking
+
+        def bring_back():
+            self.clear()
+            self.existing, self.booking = existing, booking
+            self.details.set(values)
+            self.visit.set_rank(values['rank'])
+            for key in self.visit.boxes:
+                self.visit._set(key, values[key])
+            self.visit.start(values)
+            self.visit.set_bed(values['bed_no'])
+            if existing:
+                self._show_record()
+            self.ctrl.show_frame('register')
+        return bring_back
 
     def _fill(self, s: dict):
         """Their details, and the choices of their booking or of their last visit."""
@@ -147,11 +170,14 @@ class RegisterFrame(ctk.CTkFrame):
         print_file(QRService.print_path(soldier['qr_code_path']))
         QRPrintDialog(self.ctrl, soldier['qr_code_path'], system_id)
 
+    def _typed(self) -> bool:
+        typed = {**self.details.values(), **self.visit.values()}
+        return any(typed[k] for k in ('army_no', 'name', 'unit', 'fmn', 'mobile_no', 'identity_card_no',
+                                      'expected_date', 'remark'))
+
     def refresh(self):
         """A half-filled form is left as it was; an empty one gets the time now."""
-        typed = {**self.details.values(), **self.visit.values()}
-        if any(typed[k] for k in ('army_no', 'name', 'unit', 'fmn', 'mobile_no', 'identity_card_no',
-                                  'expected_date', 'remark')):
+        if self._typed():
             self.visit.update_beds()
             if self.existing:               # after a scan: the bed is all that is left to check
                 self.visit.bed._entry.focus_set()

@@ -1,6 +1,7 @@
 """The Scan button, Register in place of the Arrival screen, and screens that appear in one piece."""
 from datetime import date, timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import customtkinter as ctk
 from customtkinter.windows.widgets.core_widget_classes import CTkBaseClass
@@ -71,6 +72,35 @@ class Scan(UITest):
         box.code.insert(0, self.sid)
         box._on_key(SimpleNamespace(keysym='5'))
         self.assertTrue(box.winfo_exists())
+
+    def test_a_scan_puts_a_half_filled_form_aside_and_it_can_come_back(self):
+        self.svc.mark_left(1)
+        form = self.frame('register')
+        for key, text in (('army_no', '7654321B'), ('name', 'New Man')):
+            form.details.boxes[key].insert(0, text)
+        form.visit.boxes['remark'].set('Course')
+        self.app.open_code(self.sid)                        # someone on record, scanned meanwhile
+        self.pump()
+        self.assertEqual(form.details.boxes['name'].get(), 'Man A')
+        self.assertIn('The form you were filling in was cleared.', self.texts(self.app._notice))
+        self.click(self.app._notice, 'Bring it back')
+        self.assertEqual((self.app._current_frame, form.details.boxes['army_no'].get(), form.details.boxes['name'].get(),
+                          form.visit.boxes['remark'].get()), ('register', '7654321B', 'New Man', 'Course'))
+        self.assertIsNone(form.existing)
+
+    def test_scanning_the_person_already_on_the_form_keeps_it(self):
+        self.svc.mark_left(1)
+        self.app.open_code(self.sid)
+        self.pump()
+        form = self.app.frames['register']
+        form.visit.boxes['remark'].set('Changed my mind')
+        self.app.show_frame('home')
+        self.app._hide_notice()                     # the ones shown at login
+        self.pump()
+        self.app.open_code(self.sid)
+        self.pump()
+        self.assertEqual(form.visit.boxes['remark'].get(), 'Changed my mind')
+        self.assertIsNone(self.app._notice)
 
     def test_there_is_no_arrival_screen_any_more(self):
         self.assertNotIn('arrival', self.app.frames)
@@ -169,3 +199,23 @@ class Smooth(UITest):
             self.pump()
             name = next(w for w in self.walk(page) if isinstance(w, ctk.CTkLabel) and 'Man' in w.cget('text'))
             self.assertFalse(self.covered(name), name.cget('text'))
+
+    def test_a_screen_that_fails_to_fill_in_still_takes_the_place_of_the_last(self):
+        search = self.app.frames['search']
+        with patch.object(type(search), 'refresh', side_effect=RuntimeError('broken')):
+            with self.assertRaises(RuntimeError):
+                self.app.show_frame('search')
+        self.pump()
+        self.assertEqual(self.app._current_frame, 'search')
+        self.assertFalse(self.app.frames['home'].winfo_ismapped())
+        self.app.show_frame('home')
+        self.pump()
+        self.assertTrue(self.app.frames['home'].winfo_ismapped())
+
+    def test_back_during_a_screen_change_waits_its_turn(self):
+        self.app.show_soldier_detail(self.a)
+        self.pump()
+        self.app._switching = True                  # as while a screen is drawn behind the last one
+        self.app.go_back()
+        self.app._switching = False
+        self.assertEqual(self.app._current_frame, 'detail')

@@ -79,8 +79,15 @@ class UITest(unittest.TestCase):
         for child in widget.winfo_children():
             yield from UITest.walk(child)
 
+    def seen(self, widget):
+        """A person could see it: on screen, with nothing stacked over it."""
+        return bool(widget.winfo_viewable()) and not self.covered(widget)
+
     def texts(self, widget):
-        return [w.cget('text') for w in self.walk(widget) if isinstance(w, tkinter.Label)]
+        """The text a person can see. Hidden or covered text does not count, so a screen
+        that is built but not shown fails the test, as it would fail the clerk."""
+        self.app.update_idletasks()         # what was just shown is laid out, as before anyone could look
+        return [w.cget('text') for w in self.walk(widget) if isinstance(w, tkinter.Label) and self.seen(w)]
 
     def button(self, widget, text):
         found = [w for w in self.walk(widget)
@@ -89,7 +96,14 @@ class UITest(unittest.TestCase):
         return found[0]
 
     def click(self, widget, text):
-        self.button(widget, text).invoke()
+        """Only a button a person could see and click."""
+        self.app.update_idletasks()
+        found = [w for w in self.walk(widget)
+                 if isinstance(w, (ctk.CTkButton, tkinter.Button)) and text in w.cget('text')]
+        self.assertTrue(found, f'no button {text!r}')
+        shown = [w for w in found if self.seen(w)]
+        self.assertTrue(shown, f'button {text!r} cannot be seen, {self.why_unseen(found[0])}')
+        shown[0].invoke()
         self.pump()
 
     def popups(self, kind=ctk.CTkToplevel):
@@ -105,12 +119,16 @@ class UITest(unittest.TestCase):
         return text
 
     def covered(self, widget):
-        """True if something is stacked over it: a sibling of it, or of a parent, that overlaps it."""
+        """What is stacked over it, or None: a sibling of it, or of a parent, that overlaps it."""
         def box(w):
             return w.winfo_rootx(), w.winfo_rooty(), w.winfo_rootx() + w.winfo_width(), w.winfo_rooty() + w.winfo_height()
         x1, y1, x2, y2 = box(widget)
         w = widget
         while w is not w.winfo_toplevel():
+            p1, q1, p2, q2 = box(w.master)              # a parent shows only what is inside it
+            x1, y1, x2, y2 = max(x1, p1), max(y1, q1), min(x2, p2), min(y2, q2)
+            if x1 >= x2 or y1 >= y2:
+                return None                             # scrolled out of view: reached by scrolling
             order = list(self.app.tk.splitlist(self.app.tk.call('winfo', 'children', str(w.master))))  # lowest first
             for name in order[order.index(str(w)) + 1:]:
                 above = w.nametowidget(name)
@@ -118,9 +136,21 @@ class UITest(unittest.TestCase):
                     continue
                 a1, b1, a2, b2 = box(above)
                 if a1 < x2 and x1 < a2 and b1 < y2 and y1 < b2:
-                    return True
+                    return above
             w = w.master
-        return False
+        return None
+
+    def why_unseen(self, widget) -> str:
+        if not widget.winfo_viewable():
+            hidden = next(w for w in self._up(widget) if not w.winfo_ismapped())
+            return f'not on screen: {hidden} is hidden'
+        return f'covered by {self.covered(widget)}'
+
+    @staticmethod
+    def _up(widget):
+        while widget is not None:
+            yield widget
+            widget = widget.master
 
     def visible(self, widget, inside):
         x = widget.winfo_rootx() - inside.winfo_rootx()
