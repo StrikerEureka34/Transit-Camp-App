@@ -40,6 +40,7 @@ class ArrivalFrame(ctk.CTkFrame):
         self.soldier = soldier
         self.fields.rank = soldier['rank']
         self.fields.reset()
+        self.fields.start(SoldierService().starting_values(soldier['id']))
         self.problem.configure(text="")
         self._show_soldier()
 

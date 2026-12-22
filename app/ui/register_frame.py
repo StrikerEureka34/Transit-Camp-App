@@ -38,6 +38,7 @@ class RegisterFrame(ctk.CTkFrame):
         self.details.set({'army_no': army_no})
         self.visit.rank = self.details.rank.get()
         self.visit.reset()
+        self.visit.start(SoldierService().starting_values(None))
         self.problem.configure(text="")
         self.note.configure(text=f"No record for {army_no} yet. Fill in the rest to register them." if army_no
                             else "Only Army No, rank and name are needed.")
@@ -79,7 +80,7 @@ class RegisterFrame(ctk.CTkFrame):
     def refresh(self):
         """A half-filled form is left as it was; an empty one gets the time now."""
         typed = {**self.details.values(), **self.visit.values()}
-        if any(typed[k] for k in ('army_no', 'name', 'fmn', 'mobile_no', 'identity_card_no',
+        if any(typed[k] for k in ('army_no', 'name', 'unit', 'fmn', 'mobile_no', 'identity_card_no',
                                   'expected_date', 'remark')):
             self.visit.update_beds()
         else:

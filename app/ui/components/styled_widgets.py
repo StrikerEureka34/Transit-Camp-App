@@ -49,6 +49,25 @@ def make_button(parent, text, command=None, main=False, width=120, height=40):
                          corner_radius=4, font=ctk.CTkFont(FONT_FAMILY, 15, 'bold' if main else 'normal'), **look)
 
 
+def make_switch(parent, values, variable, width=110):
+    """Answers side by side, the chosen one green. It follows the variable, so code can set it too;
+    an empty variable shows none chosen."""
+    frame = ctk.CTkFrame(parent, fg_color='transparent')
+    buttons = {v: make_button(frame, v, lambda v=v: variable.set(v), width=width, height=42) for v in values}
+    for b in buttons.values():
+        b.pack(side='left', padx=(0, 6))
+
+    def paint(*_):
+        for value, b in buttons.items():
+            on = value == variable.get()
+            b.configure(fg_color=COLORS['green' if on else 'paper'], hover_color=COLORS['green_dark' if on else 'hover'],
+                        text_color=COLORS['on_green' if on else 'ink'], border_width=0 if on else 1,
+                        font=ctk.CTkFont(FONT_FAMILY, 15, 'bold' if on else 'normal'))
+    variable.trace_add('write', paint)      # ponytail: the variable lives and dies with this frame's form
+    paint()
+    return frame
+
+
 def make_link(parent, text, command):
     return ctk.CTkButton(parent, text=text, command=command, width=10, height=28, corner_radius=4,
                          fg_color='transparent', hover_color=COLORS['hover'], text_color=COLORS['green'],

@@ -3,10 +3,11 @@ Boxes and pop-ups for visits and soldier details, shared by several screens.
 """
 import customtkinter as ctk
 
-from app.config import COLORS, DISPATCH_MODES, RANKS
+from app.config import COLORS, DIRECTIONS, DISPATCH_MODES, MOVE_TYPES, RANKS
 from app.services.soldier_service import SoldierService, bed_key, rank_group, suggest_bed
 from app.ui.components.styled_widgets import (
-    ConfirmDialog, DateBox, ModalDialog, add_field, make_button, make_combo, make_entry, make_label, make_option_menu)
+    ConfirmDialog, DateBox, ModalDialog, add_field, make_button, make_combo, make_entry, make_label, make_option_menu,
+    make_switch)
 from app.utils.helpers import get_date_str, get_time_str
 from app.utils.validators import normalise_date
 
@@ -42,9 +43,14 @@ class VisitFields(ctk.CTkFrame):
         super().__init__(parent, fg_color='transparent')
         self.visit, self._clock_job = visit, None
         self.rank = SoldierService().get_soldier_by_id(visit['soldier_id'])['rank'] if visit else RANKS[0]
-        rows = [ctk.CTkFrame(self, fg_color='transparent') for _ in range(3 if visit else 2)]
-        for row in rows:
+        top, *rows = [ctk.CTkFrame(self, fg_color='transparent') for _ in range(4 if visit else 3)]
+        for row in (top, *rows):
             row.pack(anchor='w', pady=(0, 12))
+        # Which register, and what the Army software asks first
+        self.direction, self.came_by, self.move_type = ctk.StringVar(), ctk.StringVar(), ctk.StringVar()
+        add_field(top, "Register", lambda p: make_switch(p, DIRECTIONS, self.direction))
+        add_field(top, "Came by", lambda p: make_option_menu(p, ['', *DISPATCH_MODES], self.came_by, 170))
+        add_field(top, "Type of move", lambda p: make_option_menu(p, ['', *MOVE_TYPES], self.move_type, 170))
         b = self.boxes = {}
         b['reporting_date'] = add_field(rows[0], "Arrived on", DateBox)
         b['reporting_time'] = add_field(rows[0], "Time", lambda p: make_entry(p, 110), "0800 or 08:00")
@@ -95,6 +101,8 @@ class VisitFields(ctk.CTkFrame):
         old = self.visit or self._clock
         for key in self.boxes:
             self._set(key, old.get(key) or '')
+        if self.visit:      # a stay from before Down and Up keeps none
+            self.start(self.visit)
         if self.visit and not old.get('despatch_date'):
             self._set('despatch_time', '')
         self._suggested = None
@@ -103,6 +111,11 @@ class VisitFields(ctk.CTkFrame):
             self.set_bed(old['bed_no'] or '')
         else:
             self._follow_clock()
+
+    def start(self, values: dict):
+        """Down or Up, how they came and the type of move. See SoldierService.starting_values."""
+        for name in ('direction', 'came_by', 'move_type'):
+            getattr(self, name).set(values.get(name) or '')
 
     def set_rank(self, rank: str):
         self.rank = rank
@@ -164,7 +177,8 @@ class VisitFields(ctk.CTkFrame):
             data['reporting_date'] = data['reporting_date'] or today
             if normalise_date(data['reporting_date']) == today:
                 data['reporting_time'] = data['reporting_time'] or now
-        return {**data, 'bed_no': bed}
+        return {**data, 'bed_no': bed, 'direction': self.direction.get(),
+                'came_by': self.came_by.get(), 'move_type': self.move_type.get()}
 
 
 def bed_taken(ctrl, fields: 'VisitFields', save, visit_id: int | None = None) -> bool:
@@ -218,7 +232,8 @@ class DetailFields(ctk.CTkFrame):
         self.boxes = {'army_no': add_field(rows[0], "Army No", make_entry)}
         add_field(rows[0], "Rank", lambda p: make_option_menu(p, RANKS, self.rank, 140, command=on_rank))
         self.boxes['name'] = add_field(rows[0], "Name", lambda p: make_entry(p, 320))
-        self.boxes['fmn'] = add_field(rows[1], "Unit or formation", make_entry)
+        self.boxes['unit'] = add_field(rows[1], "Unit", lambda p: make_entry(p, 170))
+        self.boxes['fmn'] = add_field(rows[1], "Fmn", lambda p: make_entry(p, 170))
         self.boxes['mobile_no'] = add_field(rows[1], "Mobile", make_entry)
         self.boxes['identity_card_no'] = add_field(rows[1], "Identity card", make_entry)
         for box in self.boxes.values():

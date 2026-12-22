@@ -4,8 +4,10 @@ import unittest
 from contextlib import closing
 
 from tests import config, drop_connections, fresh_app, soldier
+from tests.ui import UITest
 from app.database import backup
 from app.database.db_manager import DatabaseManager
+from app.ui.components.forms import EditVisit
 
 NEW_COLUMNS = {'soldiers': ('unit', 'check_note'),
                'visits': ('direction', 'move_type', 'came_by', 'entered_arrival', 'entered_departure')}
@@ -143,6 +145,45 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.svc.get_soldier_by_id(1)['check_note'], 'Details may be wrong')
         self.svc.clear_flag(1)
         self.assertFalse(self.svc.get_soldier_by_id(1)['check_note'])
+
+
+class Screens(UITest):
+    def test_register_saves_down_or_up_and_the_new_boxes(self):
+        self.login()
+        r = self.frame('register')
+        for box, text in (('army_no', '1234567A'), ('name', 'Man A'), ('unit', '5 GR'), ('fmn', '7 Div')):
+            r.details.boxes[box].insert(0, text)
+        r.visit.direction.set('Up')
+        r.visit.came_by.set('CF')
+        r.visit.move_type.set('Leave')
+        r.save()
+        self.pump()
+        s = self.svc.find('1234567A')
+        v = self.svc.get_visits(s['id'])[0]
+        self.assertEqual((s['unit'], s['fmn'], v['direction'], v['came_by'], v['move_type']),
+                         ('5 GR', '7 Div', 'Up', 'CF', 'Leave'))
+        self.assertIn('Down', self.texts(r))        # the switch is on the screen
+
+    def test_a_returning_person_starts_on_the_other_register(self):
+        self.svc.register_soldier(soldier(direction='Down', move_type='Leave'))
+        self.svc.mark_left(self.svc.open_visit(1)['id'])
+        self.login()
+        self.app.open_code('1234567A')
+        self.pump()
+        f = self.app.frames['arrival'].fields
+        self.assertEqual((f.direction.get(), f.move_type.get()), ('Up', 'Leave'))
+
+    def test_edit_visit_shows_and_saves_the_new_boxes(self):
+        self.svc.register_soldier(soldier(direction='Down', came_by='Cvy', move_type='Duty'))
+        self.login()
+        dialog = EditVisit(self.app, self.svc.open_visit(1), 'Sep Test Soldier', lambda: None)
+        self.pump()
+        f = dialog.fields
+        self.assertEqual((f.direction.get(), f.came_by.get(), f.move_type.get()), ('Down', 'Cvy', 'Duty'))
+        f.move_type.set('Leave')
+        dialog._save()
+        self.pump()
+        self.assertEqual(self.svc.open_visit(1)['move_type'], 'Leave')
 
 
 if __name__ == '__main__':
