@@ -39,6 +39,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 
 <h1>Transit Camp</h1>
 <p style="font-size:13pt">User guide. Who is in camp, who is coming and going, and where they sleep.</p>
+<p style="color:#59645B;margin-top:-2mm">Version 1.2, December 2026</p>
 
 <table class="index">
 <tr><th colspan="2">Start here</th></tr>
@@ -58,10 +59,11 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <tr><td><a href="#beds">How to set up buildings and beds</a></td><td>13</td></tr>
 <tr><td><a href="#users">How to add users and change passwords</a></td><td>14</td></tr>
 <tr><td><a href="#move">Moving to another laptop, or to a new version</a></td><td>15</td></tr>
+<tr><td><a href="#lost">If the laptop is lost or broken</a></td><td>16</td></tr>
 <tr><th colspan="2">Help</th></tr>
-<tr><td><a href="#faq">Common questions</a></td><td>16</td></tr>
-<tr><td><a href="#wrong">When something does not work</a></td><td>18</td></tr>
-<tr><td><a href="#card">One-page summary to keep at the desk</a></td><td>19</td></tr>
+<tr><td><a href="#faq">Common questions</a></td><td>17</td></tr>
+<tr><td><a href="#wrong">When something does not work</a></td><td>19</td></tr>
+<tr><td><a href="#card">One-page summary to keep at the desk</a></td><td>20</td></tr>
 </table>
 
 <section id="start">
@@ -75,7 +77,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <li>Choose a password and type it twice. Your username is <b>admin</b>.</li>
 <li>Click <b>Save and continue</b>. The app is ready.</li>
 </ol>
-<div class="tip"><p><b>Write the password down and lock it away.</b> Nobody can find out a forgotten password. This is why it helps to have a second admin. See page 14.</p></div>
+<div class="tip"><p><b>Write the password down and lock it away.</b> Nobody can find out a forgotten password. This is why it helps to have a second admin. The app reminds you until there is one. See page 14.</p></div>
 <h3>If Windows says it protected your PC</h3>
 <p>Windows shows this for apps it has not seen before. Click <b>More info</b>, then <b>Run anyway</b>.</p>
 <h3>Keep everything together</h3>
@@ -93,7 +95,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <ol>
 <li><b>Show</b> lets you see only some people, such as those who are overdue.</li>
 <li><b>Scan or type here.</b> This one box is for every arrival. It takes a label or an Army No.</li>
-<li><b>Expected to leave</b> turns amber when someone is due today, and red when they are overdue.</li>
+<li><b>Expected to leave</b> turns amber when someone is due today, and red when they are overdue. A bed in amber is used by two people, which only happens with records from before version 1.2.</li>
 <li><b>Mark left</b> is for when someone leaves.</li>
 <li><b>Print this list</b> prints the people you see.</li>
 <li><b>Outdoor view</b> has strong colours that you can read in the sun. Click it again to go back.</li>
@@ -117,6 +119,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <p>The print window opens so that you can print their label. If you have no printer, close it. You can print the label another day.</p>
 <h3>About the bed</h3>
 <p>The app picks the first free bed for that rank. To use another one, choose a different <b>building</b> or <b>bed</b>. For a tent or any other place, choose <b>Other</b> and type its name.</p>
+<p>If someone in camp already has the bed, the app asks what to do. Click the free bed it offers, or mark the other person as left if they have gone.</p>
 </section>
 
 <section id="back">
@@ -124,7 +127,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <p>Someone who has been here before is already in the app. You do not need to type their details again.</p>
 <ol>
 <li>On <b>In camp</b>, scan their label. If they do not have it, type their Army No and press <b>Enter</b>.</li>
-<li>The Arrival screen opens with their name at the top. Check that it is the right person.</li>
+<li>The Arrival screen opens with their name at the top. Check that it is the right person. If they are still marked as in camp, their page opens instead.</li>
 <li>Check the bed, then click <b>Save arrival</b>.</li>
 </ol>
 <img src="arrival.png" alt="The Arrival screen">
@@ -140,10 +143,10 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 </ol>
 <img src="left.png" alt="The message after Mark left">
 <h3>Clicked the wrong person?</h3>
-<p>Click <b>Undo</b> at the bottom of the window. They are back in camp with the same bed.</p>
+<p>Click <b>Undo</b> at the bottom of the window. They are back in camp with the same bed. If someone else got that bed in the meantime, they come back without one.</p>
 <h3>They left earlier, or you want to note how they travelled</h3>
 <p>Click <b>Change time or travel</b> at the bottom of the window. Correct the date or time, choose how they travelled, then click <b>Save</b>.</p>
-<p>These two links go away after about 15 seconds. After that, use page 8.</p>
+<p>These two links go away after about 15 seconds. After that, see "Left at another time" on page 8.</p>
 </section>
 
 <section id="find">
@@ -166,15 +169,18 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <img src="person.png" alt="A soldier's page">
 <h3>Name, rank, Army No, unit, mobile or identity card</h3>
 <p>Click <b>Edit details</b>, change it, then click <b>Save</b>.</p>
-<h3>Bed, arrival time or remark</h3>
-<p>Click <b>Edit visit</b>, change it, then click <b>Save</b>. For an old visit, use the <b>Edit</b> button on its row under Earlier visits.</p>
+<h3>Bed, arrival time, remark, or staying longer</h3>
+<p>Click <b>Edit visit</b>, change it, then click <b>Save</b>. To change when they will go, change <b>Expected to leave</b>.</p>
+<h3>Left at another time, or travelled another way</h3>
+<p>Under <b>Earlier visits</b>, click <b>Edit</b> on that visit. Change <b>Left on</b>, <b>Time</b> or <b>Travelled by</b>, then click <b>Save</b>.</p>
 <h3>Marked as left by mistake, and Undo is gone</h3>
 <ol>
 <li>Under <b>Earlier visits</b>, click <b>Edit</b> on the top row.</li>
 <li>Clear the <b>Left on</b> date and the <b>Time</b> next to it.</li>
 <li>Click <b>Save</b>. They are in camp again.</li>
 </ol>
-<p>The app has no button to delete a soldier. If you typed something wrong, correct it.</p>
+<h3>Registered by mistake (admin only)</h3>
+<p>Open the visit with <b>Edit visit</b> or <b>Edit</b>, then click <b>Delete visit</b>. It goes from the lists and the reports. If it was their only visit, the person is removed too. Activity notes who did it.</p>
 </section>
 
 <section id="report">
@@ -196,9 +202,9 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <ol>
 <li>Plug the scanner into a USB port. Wait a few seconds. There is nothing to install.</li>
 <li>Go to <b>In camp</b> and scan the <b>striped barcode</b> on the label.</li>
-<li>The person's page opens by itself. You do not need to press Enter.</li>
+<li>The app opens their page if they are in camp, or the Arrival screen if they are arriving. You do not need to press Enter.</li>
 </ol>
-<p>Most scanners cannot read the square code. It is there for phones and other readers.</p>
+<p>The label shown on the screen also has a square code, for phones. Most scanners cannot read it, so it is not printed.</p>
 <h3>Printing a label again</h3>
 <p>Open the person's page and click <b>Print label</b>. The printed label has only the barcode and a number, without the name or Army No.</p>
 <img src="label.png" alt="A printed label" style="width:62%">
@@ -225,6 +231,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 </ol>
 <img src="backup.png" alt="The Backup screen">
 <p>If nobody has done this for 7 days, the app reminds you when you log in. Click <b>Copy now</b> in the reminder.</p>
+<p><b>Delete</b> removes a backup from this laptop. You rarely need it: the app removes old ones by itself.</p>
 <div class="tip"><p><b>A backup can be opened by anyone who has it.</b> It holds all the records and the key that unlocks them. Never leave the drive lying around.</p></div>
 </section>
 
@@ -245,7 +252,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <li>Click <b>Restore</b> to confirm, then log in.</li>
 </ol>
 <h3>If the app says the records are damaged</h3>
-<p>This can happen after a sudden power cut. When you open the app, it offers to bring back the latest backup. Click <b>Yes</b>. Then add the arrivals and departures since that backup again.</p>
+<p>This is rare. It can happen if the laptop loses power while it is saving, or if its disk is failing. When you open the app, it offers to bring back the latest backup. Click <b>Yes</b>. Then add the arrivals and departures since that backup again.</p>
 <div class="tip"><p>Restored the wrong backup? The records from before are still in the <b>data</b> folder, in files that end with <b>before_restore</b>. Do not restore again. Ask the person who looks after the app.</p></div>
 </section>
 
@@ -261,7 +268,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 </ul>
 <h3>Who gets which bed</h3>
 <p>Each building is for Other ranks, JCOs, Officers or Anyone. A new arrival gets the first free bed in a building for their rank. If those are full, the app looks for a building for Anyone.</p>
-<p>You can still put anybody in any bed. The app tells you if the bed is taken or meant for another group, and then lets you decide.</p>
+<p>You can still put anybody in a bed meant for another group. The app tells you, and lets you decide. A bed that someone in camp has cannot be given twice.</p>
 </section>
 
 <section id="users">
@@ -271,14 +278,14 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <h3>Add a user</h3>
 <ol>
 <li>Click <b>Admin</b>. You are on <b>Users</b>.</li>
-<li>Type a username and a password of at least 6 characters.</li>
+<li>Type a username and a password of at least 8 characters.</li>
 <li>Choose the role, then click <b>Add user</b>.</li>
 </ol>
 <p>An <b>operator</b> can do all the daily work. An <b>admin</b> can also use Admin and Backup.</p>
 <h3>Someone forgot their password, or you want to change yours</h3>
 <p>Click <b>New password</b> on their row, type a new one and click <b>Save</b>.</p>
 <h3>Someone has been posted out</h3>
-<p>Click <b>Disable</b>. They can no longer log in. Everything they entered stays.</p>
+<p>Click <b>Disable</b>. They can no longer log in. Everything they entered stays. If they come back, click <b>Enable</b>.</p>
 <div class="tip"><p><b>Make a second admin.</b> If the only admin forgets the password, nobody can set a new one.</p></div>
 </section>
 
@@ -305,6 +312,21 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <div class="tip"><p>Always copy the <b>data</b> folder as a whole. One file in it is hidden, and without that file the records cannot be opened.</p></div>
 </section>
 
+<section id="lost">
+<span class="who">Admin only</span><h2>If the laptop is lost or broken</h2>
+<p>You need the USB drive with the weekly backup (page 11) and the ZIP file of the app.</p>
+<ol>
+<li>On the new laptop, extract the ZIP and open the app, as on page 2.</li>
+<li>Choose any password for now. It is only needed for the next steps.</li>
+<li>Plug in the USB drive. Click <b>Backup</b>, then <b>Restore from a file</b>.</li>
+<li>Choose the newest file. Its name starts with <b>backup_</b> followed by the date.</li>
+<li>Click <b>Restore</b> to confirm.</li>
+<li>Log in with the usernames and passwords from the old laptop. The password from step 2 no longer works.</li>
+<li>Add the arrivals and departures since that backup. The daily report on paper helps here.</li>
+</ol>
+<div class="tip"><p>This is why the weekly copy matters. Without a backup on a USB drive, the records are lost with the laptop.</p></div>
+</section>
+
 <section id="faq">
 <h2>Common questions</h2>
 <p class="q">Does the app need internet?</p>
@@ -314,7 +336,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <p class="q">What if the laptop's clock is wrong?</p>
 <p>Then the times in the app are wrong too. Right-click the clock in the corner of the screen, choose <b>Adjust date and time</b>, and set it. If the clock is far behind, the app warns you when you log in.</p>
 <p class="q">What if the power goes off?</p>
-<p>Everything you saved stays. A form that you had not saved yet has to be typed again.</p>
+<p>Everything you saved stays. A form that you had not saved yet has to be typed again. Damaged records are rare: see page 12.</p>
 <p class="q">Someone left yesterday and nobody marked it.</p>
 <p>Click <b>Mark left</b>, then <b>Change time or travel</b>, and put in the right date and time.</p>
 <p class="q">Someone does not know their Army No.</p>
@@ -322,7 +344,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <p class="q">The app says "Already registered".</p>
 <p>That Army No is already in the app. Check the name it shows. If it is the same person, click <b>Yes, open</b>. If not, one of the two numbers was typed wrong.</p>
 <p class="q">Can two people have the same bed?</p>
-<p>Yes. The app shows who is already there and lets you save anyway. Both show in amber on the list.</p>
+<p>Not in a building. The app offers a free bed instead, or to mark the other person as left. A tent or another place under <b>Other</b> can hold several people.</p>
 <p class="q">Everyone has left the camp. Are their records gone?</p>
 <p>No. Find anyone in <b>Search</b>, with all their visits.</p>
 
@@ -333,7 +355,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <p class="q">Can two of us use the app at the same time?</p>
 <p>Not on two laptops. On one laptop you can take turns. Click <b>Log out</b> when you hand over, so that the next person logs in with their own name.</p>
 <p class="q">Can I delete someone?</p>
-<p>No. You can correct their details, or mark them as left.</p>
+<p>Only a visit that was a mistake, and only an admin. See page 8.</p>
 <p class="q">I forgot my password.</p>
 <p>Ask an admin. They can set a new one in a few seconds. See page 14.</p>
 </section>
@@ -347,7 +369,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <p class="q">It says "Cannot save here".</p>
 <p>Move the whole Transit Camp folder to the Desktop or Documents and open it again.</p>
 <p class="q">It says "Cannot open the records".</p>
-<p>A hidden file is missing from the <b>data</b> folder. This happens when only some files were copied. Copy the whole <b>data</b> folder again from the old laptop, or bring back a backup. See page 12.</p>
+<p>A hidden file is missing from the <b>data</b> folder. This happens when only some files were copied. Copy the whole <b>data</b> folder again from the old laptop. If you cannot, ask the person who looks after the app. They can put a backup back by hand.</p>
 <p class="q">The antivirus removed the app.</p>
 <p>Some antivirus programs do this with apps they do not know. Ask the person who looks after your laptops to allow the Transit Camp folder.</p>
 <p class="q">Nothing prints.</p>
@@ -370,6 +392,7 @@ img { display: block; width: 100%; border: .75pt solid #96A297; margin: 3mm 0 4m
 <tr><td>Find a person</td><td><b>Search</b>: type the name or Army No.</td></tr>
 <tr><td>Who should have left already?</td><td><b>In camp</b>: set <b>Show</b> to <b>Overdue</b>.</td></tr>
 <tr><td>Change a bed</td><td>Click their row, then <b>Edit visit</b>.</td></tr>
+<tr><td>Staying longer</td><td>Click their row, then <b>Edit visit</b>. Change <b>Expected to leave</b>.</td></tr>
 <tr><td>Print who is here</td><td><b>In camp</b>: click <b>Print this list</b>.</td></tr>
 <tr><td>Daily report</td><td><b>Daily report</b>: choose Overview or Detailed, then <b>Open to print or save</b>.</td></tr>
 <tr><td>Print a label again</td><td>Click their row, then <b>Print label</b>.</td></tr>

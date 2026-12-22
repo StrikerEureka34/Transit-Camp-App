@@ -1,6 +1,6 @@
 # Troubleshooting
 
-For the person who looks after the app. Everyday questions are in the [user guide](docs/User%20guide.pdf), pages 16 to 18.
+For the person who looks after the app. Everyday questions are in the [user guide](docs/User%20guide.pdf), pages 17 to 19.
 
 Before you change anything in the `data` folder, close the app and copy the whole folder somewhere safe.
 
