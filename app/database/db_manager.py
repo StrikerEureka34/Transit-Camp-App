@@ -19,7 +19,14 @@ class DatabaseManager:
     _lock = threading.Lock()
 
     # Fields that are encrypted at rest
-    ENCRYPTED_FIELDS = frozenset({'army_no', 'name', 'identity_card_no', 'mobile_no'})
+    ENCRYPTED_FIELDS = frozenset({'army_no', 'name', 'identity_card_no', 'mobile_no', 'check_note'})
+    # Columns added after the first version, by the version that needs them
+    NEW_COLUMNS = {'soldiers': ('unit', 'check_note'),
+                   'visits': ('expected_date', 'direction', 'move_type', 'came_by',
+                              'entered_arrival', 'entered_departure')}
+    VISIT_COLUMNS = ('reporting_date', 'reporting_time', 'despatch_date', 'despatch_time', 'stay_duration',
+                     'mode_of_dispatch', 'bed_no', 'remark', 'expected_date', 'direction', 'move_type',
+                     'came_by', 'entered_arrival', 'entered_departure')
 
     @classmethod
     def get_instance(cls):
@@ -49,15 +56,22 @@ class DatabaseManager:
         conn = self._get_conn()
         conn.executescript(SCHEMA_SQL)
         conn.commit()
-        columns = [r['name'] for r in conn.execute("PRAGMA table_info(visits)")]
-        if 'expected_date' not in columns:        # records from an older version
-            from app.database.backup import create_backup
-            try:
-                create_backup()
-            except (OSError, ValueError):
-                pass    # adding an empty column changes no records, so carry on
-            conn.execute("ALTER TABLE visits ADD COLUMN expected_date TEXT")
-            conn.commit()
+        missing = {table: [c for c in columns if c not in {r['name'] for r in conn.execute(f"PRAGMA table_info({table})")}]
+                   for table, columns in self.NEW_COLUMNS.items()}
+        if not any(missing.values()):
+            return
+        from app.database.backup import create_backup      # records from an older version
+        try:
+            create_backup()
+        except (OSError, ValueError):
+            pass    # adding empty columns changes no records, so carry on
+        with conn:      # all or nothing: the unit must move exactly once
+            conn.execute("BEGIN")
+            for table, columns in missing.items():
+                for column in columns:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+            if 'unit' in missing['soldiers']:       # the one old box was mostly used for the unit
+                conn.execute("UPDATE soldiers SET unit = fmn, fmn = ''")
 
     def close(self):
         if self._conn:
@@ -155,15 +169,16 @@ class DatabaseManager:
             enc = self._encrypt_dict(data)
             cur = conn.execute(
                 """INSERT INTO soldiers
-                   (system_id, army_no, rank, name, fmn, identity_card_no,
+                   (system_id, army_no, rank, name, fmn, unit, identity_card_no,
                     mobile_no, qr_code_path, created_at, updated_at, created_by)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     system_id,
                     enc.get('army_no', ''),
                     enc.get('rank', ''),
                     enc.get('name', ''),
                     enc.get('fmn', ''),
+                    enc.get('unit', ''),
                     enc.get('identity_card_no', ''),
                     enc.get('mobile_no', ''),
                     '',
@@ -208,7 +223,7 @@ class DatabaseManager:
         with self._lock:
             enc = self._encrypt_dict(data)
             parts, vals = [], []
-            for col in ('army_no', 'rank', 'name', 'fmn', 'identity_card_no', 'mobile_no'):
+            for col in ('army_no', 'rank', 'name', 'fmn', 'unit', 'identity_card_no', 'mobile_no', 'check_note'):
                 if col in enc:
                     parts.append(f"{col}=?")
                     vals.append(enc[col])
@@ -242,13 +257,12 @@ class DatabaseManager:
         with self._lock, self._get_conn() as conn:
             return self._insert_visit(conn, data)
 
-    @staticmethod
-    def _insert_visit(conn, data: dict) -> int:
-        cols = ('reporting_date', 'reporting_time', 'despatch_date', 'despatch_time',
-                'stay_duration', 'mode_of_dispatch', 'bed_no', 'remark', 'expected_date')
+    @classmethod
+    def _insert_visit(cls, conn, data: dict) -> int:
+        cols = cls.VISIT_COLUMNS
         return conn.execute(
             f"""INSERT INTO visits (soldier_id, {', '.join(cols)}, created_at, created_by)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                VALUES ({', '.join('?' * (len(cols) + 3))})""",
             (data['soldier_id'], *(data.get(c, '') for c in cols),
              get_timestamp(), data.get('created_by')),
         ).lastrowid
@@ -267,16 +281,14 @@ class DatabaseManager:
         """Visits joined to their soldier, oldest first. Only the kept ones are decrypted."""
         # ponytail: reads every visit; store ISO dates and filter in SQL past ~100,000 visits
         rows = self._get_conn().execute(
-            """SELECT v.*, s.system_id, s.army_no, s.rank, s.name, s.fmn
+            """SELECT v.*, s.system_id, s.army_no, s.rank, s.name, s.fmn, s.unit, s.check_note
                FROM visits v JOIN soldiers s ON s.id = v.soldier_id ORDER BY v.id""")
         return [self._decrypt_row(r) for r in rows if keep(r)]
 
     def update_visit(self, visit_id: int, data: dict):
         with self._lock:
             parts, vals = [], []
-            for col in ('reporting_date', 'reporting_time', 'despatch_date',
-                        'despatch_time', 'stay_duration', 'mode_of_dispatch',
-                        'bed_no', 'remark', 'expected_date'):
+            for col in self.VISIT_COLUMNS:
                 if col in data:
                     parts.append(f"{col}=?")
                     vals.append(data[col])

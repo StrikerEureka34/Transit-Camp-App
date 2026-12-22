@@ -75,7 +75,9 @@ BUILDINGS = [
     {'name': 'Officers', 'beds': 10, 'used_by': 'Officers'},
 ]
 
-DISPATCH_MODES = ['Civ Flight', 'Charter', 'Airbus', 'Cvy']
+DISPATCH_MODES = ['Civ Flight', 'CF', 'Charter', 'Airbus', 'Cvy']
+DIRECTIONS = ['Down', 'Up']         # the two registers, and the two forms of the Army software
+MOVE_TYPES = ['Posting', 'Leave', 'Duty', 'SD Relief']     # the Army software's words
 
 # ── Default Admin ─────────────────────────────────────────────────────────────
 DEFAULT_ADMIN_USER = 'admin'
