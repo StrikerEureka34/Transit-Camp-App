@@ -6,13 +6,18 @@ The other laptop needs no Python, no internet and no setup.
     venv\\Scripts\\python build_zip.py
 
 The finished program is run once before it is zipped. If anything is missing, no ZIP is made.
-The ZIP never contains records: the app makes its own empty data folder on first start.
+The ZIP never contains records: the app makes its own data folder, and key, on first start.
+It does bring start.json: the beds set here in Admin > Beds, and two example people.
 """
+import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import zipfile
+from contextlib import closing
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(ROOT, 'build')
@@ -31,6 +36,20 @@ def build():
         '--exclude-module', 'numpy', '--exclude-module', 'cv2',
         '--distpath', os.path.join(BUILD, 'dist'), '--workpath', os.path.join(BUILD, 'work'), '--specpath', BUILD,
     ], check=True, cwd=ROOT)
+
+
+def write_start():
+    """What a new laptop starts with (see app/demo.py first_start). Bed names and numbers only."""
+    start = {'people': ['Demo Arjun Rathore', 'Demo Suresh Patil']}
+    db = os.path.join(ROOT, 'data', 'transit_camp.db')
+    if os.path.exists(db):
+        with closing(sqlite3.connect(Path(db).as_uri() + '?mode=ro', uri=True)) as conn:
+            saved = conn.execute("SELECT value FROM settings WHERE key = 'buildings'").fetchone()
+        if saved:
+            start['buildings'] = json.loads(saved[0])
+    with open(os.path.join(FOLDER, 'start.json'), 'w', encoding='utf-8') as f:
+        json.dump(start, f, indent=1)
+    return start
 
 
 def check():
@@ -69,6 +88,8 @@ def make_zip() -> str:
 if __name__ == '__main__':
     print("1 of 3  Building the program")
     build()
+    beds = write_start().get('buildings')
+    print(f"        Beds: {', '.join(f"{b['name']} {b['beds']}" for b in beds) if beds else 'the example camp'}")
     print("2 of 3  Trying it out")
     check()
     print("3 of 3  Making the ZIP")

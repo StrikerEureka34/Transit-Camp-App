@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 import customtkinter as ctk
 from PIL import Image, ImageGrab, ImageTk
 
-from app import config
+from app import config, demo
 from app.config import APP_NAME, COLORS, FONT_FAMILY, MIN_HEIGHT, MIN_WIDTH, WINDOW_HEIGHT, WINDOW_WIDTH
 from app.database import backup
 from app.services.auth_service import AuthService
@@ -47,6 +47,7 @@ class AppWindow(ctk.CTk):
         self.minsize(MIN_WIDTH, MIN_HEIGHT)
         self.configure(fg_color=COLORS['page'])
         self.auth = AuthService()
+        demo.first_start()      # a new laptop from the package: the camp's beds and two example people
         self._set_view(self.auth.db.get_setting('view', 'indoor'))
         self.frames: dict[str, ctk.CTkFrame] = {}
         self._current_frame: str | None = None

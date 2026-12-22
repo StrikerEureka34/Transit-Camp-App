@@ -12,6 +12,10 @@ Read this first
 4. Choose a password. Your username is:  admin
    Write the password down and lock it away. It cannot be recovered.
 
+5. The app starts with your camp's beds and two made-up people,
+   Demo Arjun Rathore and Demo Suresh Patil, to try things on.
+   To remove one: open their page, click "Edit visit", then "Delete visit".
+
 
 You need Windows 10 or 11 (64-bit).
 You do not need internet, and there is nothing to install.

@@ -1,11 +1,14 @@
 """Hundreds of people: long lists and long reports are split into pages and lose nobody."""
+import json
+import os
 import re
 import unittest
 from datetime import date, timedelta
 from unittest.mock import patch
 
-from tests import fresh_app
+from tests import config, fresh_app, soldier
 from tests.ui import UITest
+from app.config import BUILDINGS
 from app.services import report_service as rs
 from app.ui.app_window import AppWindow
 from app.ui.components.styled_widgets import Pager
@@ -79,6 +82,25 @@ class DemoPeople(unittest.TestCase):
         self.assertTrue(any(v['despatch_date'] == today and v['mode_of_dispatch'] for v in svc.whereabouts().values()))
         self.assertEqual(demo_data.remove(), 10)
         self.assertEqual((svc.get_all(), svc.in_camp()), before)
+
+    def test_a_new_laptop_starts_with_the_camp_beds_and_two_example_people(self):
+        from app import demo
+        _, svc = fresh_app()
+        beds = [{'name': 'North block', 'beds': 40, 'used_by': 'Other ranks'},
+                {'name': 'Officers', 'beds': 5, 'used_by': 'Officers'}]
+        path = os.path.join(config.DATA_DIR, 'start.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'buildings': beds, 'people': ['Demo Arjun Rathore', 'Demo Suresh Patil']}, f)
+        self.assertEqual(demo.first_start(path), 2)
+        self.assertEqual(svc.buildings(), beds)
+        self.assertEqual(sorted(s['army_no'] for s in svc.get_all()), ['DEMO-1', 'DEMO-2'])
+        self.assertTrue(svc.to_enter('Down') and svc.to_enter('Up'))
+        self.assertEqual(sorted(v['bed_no'] for v in svc.in_camp()), ['North block-1', 'Officers-1'])
+        self.assertEqual(demo.first_start(path), 0)         # once only
+        _, svc = fresh_app()
+        svc.register_soldier(soldier())                     # a laptop already in use is left alone
+        self.assertEqual(demo.first_start(path), 0)
+        self.assertEqual(svc.buildings(), [dict(b) for b in BUILDINGS])
 
 
 class LongLists(UITest):
