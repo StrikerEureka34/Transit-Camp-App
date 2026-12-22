@@ -42,9 +42,13 @@ class QRService:
         # Printable label
         label_path = os.path.join(QR_DIR, f"{system_id}_label.png")
         self._create_label(qr_img, system_id, soldier, label_path)
-        # Barcode and ID only - no name, rank or army number on paper
-        make_barcode(system_id, px=4, height_mm=15, write_text=True).save(
-            self.print_path(label_path), dpi=(300, 300))
+        # Square code for phones above the barcode for the scanner, so the scanner's line crosses only one.
+        # The ID only: no name, rank or army number on paper
+        code = make_barcode(system_id, px=4, height_mm=15, write_text=True)
+        paper = Image.new('RGB', (max(code.width, qr_img.width), qr_img.height + code.height), 'white')
+        paper.paste(qr_img, ((paper.width - qr_img.width) // 2, 0))
+        paper.paste(code, ((paper.width - code.width) // 2, qr_img.height))
+        paper.save(self.print_path(label_path), dpi=(300, 300))
 
         return label_path
 
