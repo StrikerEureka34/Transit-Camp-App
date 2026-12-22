@@ -10,7 +10,7 @@ from datetime import date, datetime
 from app.config import BUILDINGS, JCOS, OFFICERS
 from app.database.db_manager import DatabaseManager
 from app.services.qr_service import QRService
-from app.utils.helpers import calculate_stay_duration, days_between, parse_date, short_date
+from app.utils.helpers import calculate_stay_duration, days_between, get_date_str, get_timestamp, parse_date, short_date
 from app.utils.validators import (
     normalise_army_no, normalise_date, normalise_time,
     validate_army_no, validate_name, validate_mobile,
@@ -39,6 +39,21 @@ def suggest_bed(beds: dict, rank: str) -> tuple[str, str]:
             if b['used_by'] == used_by and b['free']:
                 return b['name'], b['free'][0]
     return '', ''
+
+
+# What the clerk copies into the two parts of the Army software's form
+ARRIVAL_PART = ('direction', 'reporting_date', 'reporting_time', 'came_by', 'move_type', 'bed_no', 'remark')
+DEPARTURE_PART = ('despatch_date', 'despatch_time', 'mode_of_dispatch')
+
+
+def part_due(visit) -> str:
+    """What of a Down or Up stay is not in the Army software yet: 'Arrival', 'Departure',
+    'Arrival and departure', or ''. Stays from before Down and Up never wait."""
+    if not visit['direction']:
+        return ''
+    due = [part for part, waiting in (('arrival', not visit['entered_arrival']),
+                                      ('departure', visit['despatch_date'] and not visit['entered_departure'])) if waiting]
+    return ' and '.join(due).capitalize()
 
 
 def is_open(visit) -> bool:
@@ -141,6 +156,7 @@ class SoldierService:
 
         system_id = self.db.create_soldier({**data, 'created_by': user_id},
                                            {**visit, 'created_by': user_id})
+        self._remember(visit)
         self.db.add_audit_log(user_id, username, 'REGISTER_SOLDIER',
                               f"Registered {system_id}")
         msg = f"Soldier registered successfully.\nSystem ID: {system_id}"
@@ -187,7 +203,10 @@ class SoldierService:
             other = self.db.find_by_army_no(new['army_no'])
             if other:
                 return False, f"Army No {other['army_no']} already belongs to {other['system_id']}."
-        self.db.update_soldier(soldier_id, data)
+        self.db.update_soldier(soldier_id, {**data, 'check_note': ''})      # whatever was flagged is now fixed
+        if normalise_army_no(new['army_no']) != normalise_army_no(current['army_no']):
+            for v in self.get_visits(soldier_id)[:1]:
+                self.db.update_visit(v['id'], {'entered_arrival': ''})
         self.db.add_audit_log(user_id, username, 'UPDATE_SOLDIER',
                               f"Updated soldier_id={soldier_id}")
         return True, "Details updated."
@@ -200,6 +219,7 @@ class SoldierService:
         if problem:
             return False, problem
         self.db.create_visit({**visit, 'created_by': user_id})
+        self._remember(visit)
         self.db.add_audit_log(user_id, username, 'ADD_VISIT',
                               f"Added visit for soldier_id={data.get('soldier_id')}")
         return True, "Visit recorded successfully."
@@ -212,6 +232,12 @@ class SoldierService:
                        or self._bed_problem(visit, visit_id))
         if problem:
             return False, problem
+        old = self.db.get_visit(visit_id)
+        visit = {k: v for k, v in visit.items() if not k.startswith('entered_')}
+        changed = {k for k in visit if k in old and (visit[k] or '') != (old[k] or '')}
+        for part, boxes in (('entered_arrival', ARRIVAL_PART), ('entered_departure', DEPARTURE_PART)):
+            if changed & set(boxes):
+                visit[part] = ''        # the Army software has the old values: enter it again
         self.db.update_visit(visit_id, visit)
         self.db.add_audit_log(user_id, username, 'UPDATE_VISIT',
                               f"Updated visit_id={visit_id}")
@@ -268,7 +294,7 @@ class SoldierService:
             return False, problem
         lost = self._bed_problem({**v, 'despatch_date': ''}, visit_id)      # given to someone meanwhile
         self.db.update_visit(visit_id, {'despatch_date': '', 'despatch_time': '', 'stay_duration': '',
-                                        **({'bed_no': ''} if lost else {})})
+                                        'entered_departure': '', **({'bed_no': ''} if lost else {})})
         self.db.add_audit_log(user_id, username, 'UNDO_LEFT', f"visit_id={visit_id}")
         return True, f"is back in camp, but without a bed: {lost}" if lost else "is back in camp"
 
@@ -289,6 +315,52 @@ class SoldierService:
         self.db.add_audit_log(user_id, username, 'DELETE_VISIT', f"{s['system_id']}, arrived {v['reporting_date']}"
                               + (", record removed" if gone else ""))
         return gone
+
+    # ── Down and Up, and what is still to enter into the Army software ──────
+
+    def _remember(self, visit: dict):
+        """The clerk's last choices, to start the next arrival with."""
+        if visit.get('direction'):
+            self.db.set_setting('last_direction', visit['direction'])
+        self.db.set_setting('last_came_by', f"{get_date_str()}|{visit.get('came_by') or ''}")
+
+    def starting_values(self, soldier_id: int | None) -> dict:
+        """Down or Up, type of move and how they came, for a new stay. Someone who went down
+        last time is probably coming up now; people who arrive together came the same way."""
+        visits = self.get_visits(soldier_id) if soldier_id else []
+        last = next((v['direction'] for v in visits if v['direction']), None)
+        day, _, came_by = self.db.get_setting('last_came_by').partition('|')
+        return {'direction': ('Up' if last == 'Down' else 'Down') if last else self.db.get_setting('last_direction') or 'Down',
+                'move_type': next((v['move_type'] for v in visits if v['move_type']), ''),
+                'came_by': came_by if day == get_date_str() else ''}
+
+    def to_enter(self, direction: str | None = None) -> list[dict]:
+        """Stays with a part still to enter into the Army software, oldest first, each with 'part'."""
+        return [{**v, 'part': part_due(v)} for v in self.db.visits_with_soldiers(
+            lambda r: part_due(r) and direction in (None, r['direction']))]
+
+    def mark_entered(self, visit_id: int, user_id: int | None = None, username: str = '') -> dict:
+        """Everything due on this stay is in the Army software now. Returns what it was, for Undo."""
+        v = self.db.get_visit(visit_id)
+        old = {k: v[k] for k in ('entered_arrival', 'entered_departure')}
+        part, now = part_due(v), get_timestamp()
+        self.db.update_visit(visit_id, {'entered_arrival': v['entered_arrival'] or now,
+                                        **({'entered_departure': v['entered_departure'] or now} if v['despatch_date'] else {})})
+        system_id = self.db.get_soldier_by_id(v['soldier_id'])['system_id']
+        self.db.add_audit_log(user_id, username, 'ENTERED', f"{system_id}, {part.lower()}")
+        return old
+
+    def restore_entered(self, visit_id: int, old: dict):
+        self.db.update_visit(visit_id, old)
+
+    def set_flag(self, soldier_id: int, note: str, user_id: int | None = None, username: str = ''):
+        """Details that look wrong and cannot be fixed now. The note may hold a name: never in Activity."""
+        self.db.update_soldier(soldier_id, {'check_note': note.strip() or 'Details may be wrong'})
+        self.db.add_audit_log(user_id, username, 'FLAG', self.db.get_soldier_by_id(soldier_id)['system_id'])
+
+    def clear_flag(self, soldier_id: int, user_id: int | None = None, username: str = ''):
+        self.db.update_soldier(soldier_id, {'check_note': ''})
+        self.db.add_audit_log(user_id, username, 'CLEAR_FLAG', self.db.get_soldier_by_id(soldier_id)['system_id'])
 
     # ── Buildings and beds ────────────────────────────────────────────────
     # A bed is stored on the visit as text, 'Barrack A-7', so old visits keep the name they had.
