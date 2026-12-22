@@ -84,7 +84,7 @@ class UITest(unittest.TestCase):
 
     def button(self, widget, text):
         found = [w for w in self.walk(widget)
-                 if isinstance(w, ctk.CTkButton) and text in w.cget('text')]
+                 if isinstance(w, (ctk.CTkButton, tkinter.Button)) and text in w.cget('text')]
         self.assertTrue(found, f'no button {text!r}')
         return found[0]
 

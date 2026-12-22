@@ -74,6 +74,7 @@ class AppWindow(ctk.CTk):
             return
         self._build_main_layout()
         self.show_frame('home')
+        self.after(1, self._lay_out_the_rest)
         self._checked_on = None
         self._daily_checks()
 
@@ -252,6 +253,18 @@ class AppWindow(ctk.CTk):
         self._current_frame = None
 
     # ── Moving between screens ────────────────────────────────────────────
+
+    def _lay_out_the_rest(self):
+        """Lay out every other screen once, out of sight behind this one. CustomTkinter paints
+        a screen in pieces the first time it is shown, and never again at the same size."""
+        here = self.frames[self._current_frame]
+        rest = [f for f in self.frames.values() if f is not here]
+        for frame in rest:
+            frame.place(x=0, y=0, relwidth=1, relheight=1)
+            frame.lower(here)
+        self.update()
+        for frame in rest:
+            frame.place_forget()        # nothing to do for one opened meanwhile: it is packed
 
     def show_frame(self, name: str):
         if name not in self.frames or name == self._current_frame:

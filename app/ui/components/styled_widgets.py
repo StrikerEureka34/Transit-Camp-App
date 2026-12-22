@@ -122,6 +122,9 @@ class ScrollPage(ctk.CTkScrollableFrame):
                          scrollbar_button_hover_color=COLORS['line_dark'], **kw)
         self.bind('<Configure>', self._fit_bar, add='+')
         self._parent_canvas.bind('<Configure>', self._fit_bar, add='+')
+        # Shown again at the same size, a canvas keeps what is on it hidden until Windows asks
+        # for a repaint, and hidden boxes get no keys. Any setting makes it draw now.
+        self._parent_canvas.bind('<Map>', lambda e: e.widget.configure(scrollregion=e.widget.cget('scrollregion')), add='+')
 
     def _fit_bar(self, _=None):
         if self.winfo_reqheight() > self._parent_canvas.winfo_height():
@@ -187,6 +190,7 @@ class Table(ctk.CTkFrame):
         self.columns, self.bold, self.buttons_width, self.empty = columns, bold, buttons_width, empty
         self.button_width, self._quiet_until = button_width, 0.0
         self.rows: list[dict] = []
+        self._drawn, self._drawn_look = [], None        # the rows on screen, and how they looked
         self._drawn_width = 0
         self._old_colours = False
         self._job = None
@@ -195,15 +199,29 @@ class Table(ctk.CTkFrame):
         self._head.pack(fill='x', padx=2, pady=(2, 0))
         self._body = ScrollPage(self, fg_color=COLORS['paper'], height=100)
         self._body.pack(fill='both', expand=True, padx=2, pady=(0, 2))
-        self._body.bind('<Configure>', self._resized, add='+')
+        self._body._parent_frame.bind('<Configure>', self._resized, add='+')
         self.bind('<Map>', self._shown, add='+')
         # Before the list, so a short window shortens the list and not the buttons
         self.pager = Pager(self, self._turn, side='bottom', anchor='w', padx=18, pady=8, before=self._body._parent_frame)
 
     def show(self, rows: list[dict]):
-        """Stays on the page it was on, or the last one if the list became shorter."""
+        """Stays on the page it was on, or the last one if the list became shorter. Rows that look
+        the same as those on screen are not drawn again: a long page takes most of a second."""
         self.rows = rows
-        self._draw_rows()
+        if (self._look(rows) == self._drawn_look and abs(self._width() - self._drawn_width) <= 2
+                and not self._old_colours):
+            self._drawn = self._page()      # their buttons now run the new rows' commands
+        else:
+            self._draw_rows()
+
+    @staticmethod
+    def _look(rows):
+        return [(r['cells'], r.get('note'), [t for t, _ in r.get('buttons', ())], 'open' in r, r.get('sort'))
+                for r in rows]
+
+    def _page(self) -> list[dict]:
+        first = self.pager.page * self.PAGE
+        return self.in_order()[first:first + self.PAGE]
 
     def in_order(self) -> list[dict]:
         """All rows the way they are sorted now. Blanks go last in both directions."""
@@ -239,8 +257,12 @@ class Table(ctk.CTkFrame):
         if self._old_colours:
             self._draw_rows()
 
-    def _resized(self, event):
-        if abs(event.width - self._drawn_width) > 2:
+    def _width(self) -> int:
+        """Room for the rows, always less the scroll bar, so its coming and going draws nothing again."""
+        return self._body._parent_frame.winfo_width() - self._body._scrollbar.winfo_reqwidth()
+
+    def _resized(self, _event):
+        if abs(self._width() - self._drawn_width) > 2:
             if self._job:
                 self.after_cancel(self._job)
             self._job = self.after(60 if self._drawn_width else 1, self._draw_rows)
@@ -252,7 +274,7 @@ class Table(ctk.CTkFrame):
 
     def _draw_rows(self):
         self._job = None
-        width = self._body.winfo_width()
+        width = self._width()
         if width < 50:
             return                      # not on screen yet; drawn as soon as it is
         self._drawn_width, self._old_colours = width, False
@@ -267,7 +289,7 @@ class Table(ctk.CTkFrame):
         shares = [self.columns[i][1] for i in shown]
         edges = [pad + usable * sum(shares[:i]) // sum(shares) for i in range(len(shares) + 1)]
         fonts = {(size, weight): tkfont.Font(family=FONT_FAMILY, size=-round(size * scale), weight=weight)
-                 for size, weight in ((13, 'normal'), (16, 'normal'), (16, 'bold'))}
+                 for size, weight in ((13, 'normal'), (15, 'normal'), (16, 'normal'), (16, 'bold'))}
 
         def put(row, i, text, font, color):
             room = edges[i + 1] - edges[i] - round(10 * scale)
@@ -279,6 +301,19 @@ class Table(ctk.CTkFrame):
             cell = tkinter.Label(row, text=text, font=font, fg=pick(color), bg=paper, anchor='w', padx=0)
             cell.place(x=edges[i], width=edges[i + 1] - edges[i], relheight=1)
             return cell
+
+        def button(row, text, command, width, right):
+            """Plain tkinter too: a page of rows with CustomTkinter buttons took a second to draw."""
+            edge = tkinter.Frame(row, bg=pick(COLORS['line_dark']), height=round(32 * scale),
+                                 width=max(round(width * scale), fonts[15, 'normal'].measure(text) + round(16 * scale)))
+            edge.pack_propagate(False)
+            edge.pack(side='right', padx=(round(6 * scale), round(right * scale)))
+            hover = pick(COLORS['hover'])
+            b = tkinter.Button(edge, text=text, command=self._once(command), font=fonts[15, 'normal'], relief='flat',
+                               bd=0, fg=pick(COLORS['ink']), bg=paper, activebackground=hover, cursor='hand2')
+            b.pack(fill='both', expand=True, padx=1, pady=1)
+            b.bind('<Enter>', lambda e: b.configure(bg=hover))
+            b.bind('<Leave>', lambda e: b.configure(bg=paper))
 
         def rule(parent, color):
             tkinter.Frame(parent, bg=pick(color), height=1).pack(fill='x', padx=pad)
@@ -298,8 +333,8 @@ class Table(ctk.CTkFrame):
             tkinter.Label(self._body, text=self.empty, font=fonts[16, 'normal'], fg=pick(COLORS['quiet']),
                           bg=paper).pack(anchor='w', padx=pad, pady=pad)
         self.pager.set_pages(-(-len(self.rows) // self.PAGE))
-        first = self.pager.page * self.PAGE
-        for data in self.in_order()[first:first + self.PAGE]:
+        self._drawn, self._drawn_look = self._page(), self._look(self.rows)
+        for k, data in enumerate(self._drawn):
             row = tkinter.Frame(self._body, bg=paper, height=round(44 * scale))
             row.pack(fill='x')
             row.pack_propagate(False)
@@ -309,10 +344,11 @@ class Table(ctk.CTkFrame):
                 text, color = cell if isinstance(cell, tuple) else (cell, None)
                 strong = color in (COLORS['red'], COLORS['amber']) or i == self.bold
                 cells.append(put(row, n, text, fonts[16, 'bold' if strong else 'normal'], color or COLORS['ink']))
-            for n, (text, command) in enumerate(data.get('buttons', ())):
-                make_button(row, text, self._once(command), width=130 if len(text) > 9 else self.button_width, height=32).pack(side='right', padx=(6, 18 if n == 0 else 0))
+            for n, (text, _) in enumerate(data.get('buttons', ())):
+                button(row, text, lambda k=k, n=n: self._drawn[k]['buttons'][n][1](),
+                       130 if len(text) > 9 else self.button_width, 18 if n == 0 else 0)
             if data.get('open'):
-                self._make_clickable(row, cells, data['open'])
+                self._make_clickable(row, cells, lambda k=k: self._drawn[k]['open']())
             if data.get('note'):
                 text, color = data['note']
                 tkinter.Label(self._body, text=text, font=fonts[16, 'bold'], fg=pick(color), bg=paper, anchor='w',

@@ -91,6 +91,11 @@ class EverydayUse(UITest):
         self.frame('register')
         self.assertNotEqual(form.visit.boxes['reporting_date'].get(), '01-12-2020')
 
+    def test_every_screen_is_laid_out_at_login_so_none_comes_in_pieces(self):
+        frames = self.app.frames
+        self.assertEqual([n for n, f in frames.items() if f.winfo_ismapped()], ['home'])
+        self.assertEqual([n for n, f in frames.items() if f.winfo_width() < 50], [])
+
     def test_every_screen_opens(self):
         for name in ('register', 'search', 'admin', 'backup', 'home'):
             self.assertTrue(self.frame(name).winfo_ismapped(), name)

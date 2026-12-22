@@ -8,6 +8,7 @@ from tests import fresh_app
 from tests.ui import UITest
 from app.services import report_service as rs
 from app.ui.app_window import AppWindow
+from app.ui.components.styled_widgets import Pager
 
 TODAY = date.today()
 
@@ -74,6 +75,31 @@ class DemoPeople(unittest.TestCase):
 class LongLists(UITest):
     def names(self, table):
         return [t for t in self.texts(table) if t.startswith('Person')]
+
+    def test_a_long_list_is_drawn_once_when_its_screen_opens(self):
+        fill(self.svc, 60, direction='Down')       # more than a page, so the scroll bar comes
+        self.login()
+        for name, draws in (('to_enter', 1), ('home', 0), ('to_enter', 0)):     # then nothing changed
+            # Only a full drawing counts the pages
+            with patch.object(Pager, 'set_pages', autospec=True, side_effect=Pager.set_pages) as drawn:
+                self.app.show_frame(name)
+                self.pump(0.5)
+            self.assertEqual(drawn.call_count, draws, name)
+
+    def test_a_list_that_looks_the_same_is_not_drawn_again(self):
+        fill(self.svc, 60)
+        self.login()
+        table, ran = self.app.frames['home'].table, []
+        cells = table.rows[0]['cells']
+        with patch.object(Pager, 'set_pages', autospec=True, side_effect=Pager.set_pages) as drawn:
+            self.frame('register')
+            self.frame('home')
+            self.assertEqual(drawn.call_count, 0)
+            table.show([{'cells': cells, 'buttons': [('Go', lambda: ran.append(1))]}])
+            table.show([{'cells': cells, 'buttons': [('Go', lambda: ran.append(2))]}])
+            self.assertEqual(drawn.call_count, 1)
+            self.click(table, 'Go')
+        self.assertEqual(ran, [2])          # the newest rows decide what a button does
 
     def test_no_page_buttons_until_they_are_needed(self):
         fill(self.svc, 50)
