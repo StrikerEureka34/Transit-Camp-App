@@ -47,7 +47,7 @@ class AppWindow(ctk.CTk):
         self.minsize(MIN_WIDTH, MIN_HEIGHT)
         self.configure(fg_color=COLORS['page'])
         self.auth = AuthService()
-        demo.first_start()      # a new laptop from the package: the camp's beds and two example people
+        demo.first_start()      # a new laptop from the package: the camp's beds and four example people
         self._set_view(self.auth.db.get_setting('view', 'indoor'))
         self.frames: dict[str, ctk.CTkFrame] = {}
         self._current_frame: str | None = None
