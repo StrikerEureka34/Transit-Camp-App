@@ -1,7 +1,8 @@
 """
 Made-up people for showing the app: Down and Up stays, people still in camp and gone today,
 and a To enter list with things waiting. Their Army Nos all start with DEMO.
-demo_data.py adds all ten; a new laptop from the package starts with two (see first_start).
+Each has been here 2 or 3 times before. demo_data.py adds all ten; a new laptop from the
+package starts with the four in build_zip.START_PEOPLE (see first_start).
 """
 import json
 import os
@@ -51,6 +52,18 @@ def add(people=PEOPLE, backup=True) -> int:
             raise SystemExit(message)
         soldier = svc.find(f'DEMO-{i}')
         visit = svc.open_visit(soldier['id'])['id']
+        for k in range(1, 3 + i % 2):       # earlier stays, two months apart, each the other way; all typed in long ago
+            came, back = today - timedelta(days=ago + 60 * k), ('Down', 'Up')[(way == 'Down') == (k % 2 == 1)]
+            ok, message = svc.add_visit({
+                'soldier_id': soldier['id'], 'direction': back, 'came_by': ('CF', 'Cvy', 'Charter')[(i + k) % 3],
+                'move_type': 'Leave', 'remark': 'Leave' if back == 'Down' else 'Leave in',
+                'bed_no': f'{building}-{bed}' if bed else '', 'reporting_date': f'{came:%d-%m-%Y}', 'reporting_time': '11:30',
+                'despatch_date': f'{came + timedelta(days=1 + (i + k) % 3):%d-%m-%Y}', 'despatch_time': '06:45',
+                'mode_of_dispatch': ('Cvy', 'CF', 'Civ Flight')[(i + k) % 3]})
+            if not ok:
+                raise SystemExit(message)
+        for v in svc.get_visits(soldier['id'])[1:]:
+            svc.mark_entered(v['id'])
         if entered == 'arrival':
             svc.mark_entered(visit)             # before leaving, so the departure still waits
         if left_by:

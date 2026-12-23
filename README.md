@@ -84,7 +84,7 @@ You need Python 3.10 or newer, and internet for the first setup. Run these from 
 | Set up | `setup.bat` |
 | Start the app | `run.bat` |
 | Run the tests | `venv\Scripts\python -m unittest` |
-| Add five demo people | `venv\Scripts\python demo_data.py` |
+| Add ten demo people | `venv\Scripts\python demo_data.py` |
 | Remove them | `venv\Scripts\python demo_data.py remove` |
 | Make the ZIP | `venv\Scripts\python build_zip.py` |
 | Make the user guide PDF | `venv\Scripts\python docs/guide/make_guide.py` |

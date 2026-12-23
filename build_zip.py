@@ -7,7 +7,7 @@ The other laptop needs no Python, no internet and no setup.
 
 The finished program is run once before it is zipped. If anything is missing, no ZIP is made.
 The ZIP never contains records: the app makes its own data folder, and key, on first start.
-It does bring start.json: the beds set here in Admin > Beds, and two example people.
+It does bring start.json: the beds set here in Admin > Beds, and four example people.
 """
 import json
 import os
@@ -22,6 +22,8 @@ from pathlib import Path
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(ROOT, 'build')
 NAME = 'Transit Camp'
+# two in camp and two gone, so a scan shows both the person's page and Register filled in
+START_PEOPLE = ['Demo Arjun Rathore', 'Demo Suresh Patil', 'Demo Imran Khan', 'Demo Dinesh Yadav']
 FOLDER = os.path.join(BUILD, 'dist', NAME)
 
 
@@ -40,7 +42,7 @@ def build():
 
 def write_start():
     """What a new laptop starts with (see app/demo.py first_start). Bed names and numbers only."""
-    start = {'people': ['Demo Arjun Rathore', 'Demo Suresh Patil']}
+    start = {'people': START_PEOPLE}
     db = os.path.join(ROOT, 'data', 'transit_camp.db')
     if os.path.exists(db):
         with closing(sqlite3.connect(Path(db).as_uri() + '?mode=ro', uri=True)) as conn:

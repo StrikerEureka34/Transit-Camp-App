@@ -86,19 +86,24 @@ class DemoPeople(unittest.TestCase):
         self.assertEqual(demo_data.remove(), 10)
         self.assertEqual((svc.get_all(), svc.in_camp()), before)
 
-    def test_a_new_laptop_starts_with_the_camp_beds_and_two_example_people(self):
+    def test_a_new_laptop_starts_with_the_camp_beds_and_four_example_people(self):
         from app import demo
+        from build_zip import START_PEOPLE
         _, svc = fresh_app()
         beds = [{'name': 'North block', 'beds': 40, 'used_by': 'Other ranks'},
                 {'name': 'Officers', 'beds': 5, 'used_by': 'Officers'}]
         path = os.path.join(config.DATA_DIR, 'start.json')
         with open(path, 'w', encoding='utf-8') as f:
-            json.dump({'buildings': beds, 'people': ['Demo Arjun Rathore', 'Demo Suresh Patil']}, f)
-        self.assertEqual(demo.first_start(path), 2)
+            json.dump({'buildings': beds, 'people': START_PEOPLE}, f)
+        self.assertEqual(demo.first_start(path), 4)
         self.assertEqual(svc.buildings(), beds)
-        self.assertEqual(sorted(s['army_no'] for s in svc.get_all()), ['DEMO-1', 'DEMO-2'])
+        self.assertEqual(sorted(s['army_no'] for s in svc.get_all()), ['DEMO-1', 'DEMO-2', 'DEMO-3', 'DEMO-4'])
         self.assertTrue(svc.to_enter('Down') and svc.to_enter('Up'))
         self.assertEqual(sorted(v['bed_no'] for v in svc.in_camp()), ['North block-1', 'Officers-1'])
+        for s in svc.get_all():         # two in camp, two gone, and each has been here 2 or 3 times before
+            earlier = svc.get_visits(s['id'])[1:]                       # newest first
+            self.assertIn(len(earlier), (2, 3), s['name'])
+            self.assertTrue(all(v['entered_arrival'] and v['entered_departure'] for v in earlier), s['name'])
         self.assertEqual(demo.first_start(path), 0)         # once only
         _, svc = fresh_app()
         svc.register_soldier(soldier())                     # a laptop already in use is left alone
